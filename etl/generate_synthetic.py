@@ -17,6 +17,8 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
 
 RAW_DIR = Path(__file__).resolve().parent.parent / "data" / "raw"
 OUT_DIR = RAW_DIR / "synthetic"
@@ -104,14 +106,23 @@ def main() -> None:
 
     total = 0
     for year, part in daily.groupby("year"):
-        pieces = [
-            expand_chunk(part.iloc[i : i + args.chunk_days], args.bars_per_day, rng)
-            for i in range(0, len(part), args.chunk_days)
-        ]
-        out = pd.concat(pieces, ignore_index=True)
-        out.to_parquet(OUT_DIR / f"minute_bars_{year}.parquet", index=False)
-        total += len(out)
-        print(f"  {year}: {len(out):,} dong")
+        # Ghi tung chunk ra file ngay (ParquetWriter) thay vi gom ca nam trong RAM -> RAM on dinh, khong bi OOM
+        path = OUT_DIR / f"minute_bars_{year}.parquet"
+        writer, year_rows = None, 0
+        try:
+            for i in range(0, len(part), args.chunk_days):
+                chunk = expand_chunk(part.iloc[i : i + args.chunk_days], args.bars_per_day, rng)
+                table = pa.Table.from_pandas(chunk, preserve_index=False)
+                if writer is None:
+                    writer = pq.ParquetWriter(path, table.schema, compression="snappy")
+                writer.write_table(table.cast(writer.schema))
+                year_rows += len(chunk)
+                del chunk, table
+        finally:
+            if writer is not None:
+                writer.close()
+        total += year_rows
+        print(f"  {year}: {year_rows:,} dong")
     print(f"Tong: {total:,} dong -> {OUT_DIR}")
 
 
