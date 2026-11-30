@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../k8s/60-trino-config.yaml
+  - ../../k8s/61-trino.yaml
+patches:
+  - target:
+      kind: Deployment
+      name: trino-coordinator|trino-worker
+    patch: |-
+      - op: add
+        path: /spec/template/spec/nodeSelector
+        value:
+          lakehouse-role: storage

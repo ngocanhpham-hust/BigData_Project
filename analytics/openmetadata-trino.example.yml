@@ -1,0 +1,26 @@
+source:
+  type: trino
+  serviceName: lakehouse-trino
+  serviceConnection:
+    config:
+      type: Trino
+      scheme: trino
+      username: metadata
+      hostPort: localhost:18080
+      catalog: iceberg
+  sourceConfig:
+    config:
+      type: DatabaseMetadata
+      schemaFilterPattern:
+        includes:
+          - ^stock$
+          - ^analytics$
+sink:
+  type: metadata-rest
+  config: {}
+workflowConfig:
+  openMetadataServerConfig:
+    hostPort: http://localhost:8585/api
+    authProvider: openmetadata
+    securityConfig:
+      jwtToken: REPLACE_WITH_INGESTION_BOT_TOKEN
