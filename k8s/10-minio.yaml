@@ -34,7 +34,7 @@ spec:
       containers:
         - name: minio
           # Ghim phiên bản thay vì :latest để kết quả tái lập được
-          image: quay.io/minio/minio:RELEASE.2024-06-13T22-53-53Z
+          image: docker.io/pgsty/silo:RELEASE.2026-09-16T00-00-00Z
           args: ["server", "/data", "--console-address", ":9090"]
           env:
             - name: MINIO_ROOT_USER

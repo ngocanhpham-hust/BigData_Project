@@ -1,48 +1,29 @@
-# Job tạo 3 bucket Medallion. Idempotent nhờ --ignore-existing.
-# Lưu ý: Job không tự chạy lại nếu đã Complete. Muốn tạo lại bucket:
-#   kubectl delete job minio-init-buckets -n lakehouse
-#   kubectl apply -f k8s/11-minio-buckets-job.yaml
 apiVersion: batch/v1
 kind: Job
 metadata:
   name: minio-init-buckets
   namespace: lakehouse
 spec:
-  ttlSecondsAfterFinished: 300
   backoffLimit: 6
   template:
     spec:
       restartPolicy: OnFailure
       containers:
-        - name: mc
-          image: quay.io/minio/mc:latest
+        - name: aws
+          image: amazon/aws-cli:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: AWS_ACCESS_KEY_ID, value: admin }
+            - { name: AWS_SECRET_ACCESS_KEY, value: password123 }
+            - { name: AWS_DEFAULT_REGION, value: us-east-1 }
           command: ["/bin/sh", "-c"]
           args:
             - |
-              set -e
-              # Chờ MinIO sẵn sàng trước khi thao tác
-              until mc alias set myminio http://minio-service:9000 "$MINIO_USER" "$MINIO_PASS"; do
-                echo "waiting for minio-service..."
-                sleep 2
+              EP=http://minio-service:9000
+              for b in raw-zone cleansed-zone curated-zone; do
+                until aws --endpoint-url $EP s3api head-bucket --bucket $b 2>/dev/null \
+                   || aws --endpoint-url $EP s3api create-bucket --bucket $b; do
+                  sleep 3
+                done
               done
-              mc mb --ignore-existing myminio/raw-zone
-              mc mb --ignore-existing myminio/cleansed-zone
-              mc mb --ignore-existing myminio/curated-zone
-              mc ls myminio
-          env:
-            - name: MINIO_USER
-              valueFrom:
-                secretKeyRef:
-                  name: minio-secret
-                  key: MINIO_ROOT_USER
-            - name: MINIO_PASS
-              valueFrom:
-                secretKeyRef:
-                  name: minio-secret
-                  key: MINIO_ROOT_PASSWORD
-          resources:
-            requests:
-              cpu: 50m
-              memory: 64Mi
-            limits:
-              memory: 256Mi
+              echo "buckets ready"
