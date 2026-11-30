@@ -1,0 +1,37 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../k8s/00-namespace.yaml
+  - ../../k8s/10-minio.yaml
+  - ../../k8s/20-postgres.yaml
+  - ../../k8s/40-spark-rbac.yaml
+  - buckets.yaml
+  - spark-config.yaml
+images:
+  - name: quay.io/minio/minio
+    newName: stock-lakehouse-minio
+    newTag: 2024-06-13
+patches:
+  - target:
+      kind: Deployment
+      name: minio|postgres
+    patch: |-
+      - op: add
+        path: /spec/template/spec/nodeSelector
+        value:
+          lakehouse-role: storage
+  - target:
+      kind: Service
+      name: minio-service|postgres-service
+    patch: |-
+      - op: replace
+        path: /spec/type
+        value: ClusterIP
+      - op: remove
+        path: /spec/ports/0/nodePort
+  - target:
+      kind: Service
+      name: minio-service
+    patch: |-
+      - op: remove
+        path: /spec/ports/1/nodePort

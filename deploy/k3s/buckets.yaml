@@ -1,0 +1,33 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: lakehouse-buckets
+  namespace: lakehouse
+spec:
+  activeDeadlineSeconds: 240
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: aws
+          image: public.ecr.aws/aws-cli/aws-cli:2.17.57
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              for bucket in raw-zone cleansed-zone curated-zone; do
+                if ! aws --endpoint-url http://minio-service:9000 s3api head-bucket --bucket "$bucket"; then
+                  aws --endpoint-url http://minio-service:9000 s3api create-bucket --bucket "$bucket"
+                fi
+              done
+          env:
+            - name: AWS_DEFAULT_REGION
+              value: us-east-1
+            - name: AWS_EC2_METADATA_DISABLED
+              value: "true"
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef: {name: minio-secret, key: MINIO_ROOT_USER}
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef: {name: minio-secret, key: MINIO_ROOT_PASSWORD}
