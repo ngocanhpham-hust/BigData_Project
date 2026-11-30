@@ -21,13 +21,19 @@ case "${1:-}" in
     kubectl set env --local -f "${ROOT}/k8s/42-spark-batch-job.yaml" \
       "SPARK_JOB_MODE=$mode" "$@" -o json | \
       python3 -c '
-import json, sys
+import json, os, sys
 job = json.load(sys.stdin)
 container = job["spec"]["template"]["spec"]["containers"][0]
 mode = next(e["value"] for e in container["env"] if e["name"] == "SPARK_JOB_MODE")
 job["metadata"].pop("name", None)
 job["metadata"]["generateName"] = "spark-" + mode + "-"
 job["spec"]["suspend"] = False
+role = os.getenv("SPARK_DRIVER_NODE_ROLE")
+if role:
+    pod = job["spec"]["template"]["spec"]
+    pod.setdefault("nodeSelector", {})["lakehouse-role"] = role
+    spark_config = next(volume for volume in pod["volumes"] if volume["name"] == "spark-config")
+    spark_config["configMap"]["name"] = "spark-config-k3s"
 container["command"][-1] = mode
 if mode == "stream":
     job["spec"].pop("ttlSecondsAfterFinished", None)
@@ -36,6 +42,7 @@ json.dump(job, sys.stdout)
     ;;
   *)
     echo 'Usage: bash scripts/spark-k8s.sh build|import|apply|sample|batch|stream|verify [KEY=VALUE ...]' >&2
+    echo 'import/apply are for k3d. For K3s use deploy/k3s/apply.sh and set SPARK_DRIVER_NODE_ROLE=storage for jobs.' >&2
     exit 2
     ;;
 esac

@@ -8,6 +8,14 @@ batch và streaming trên Kubernetes. Không cần cài Java/Spark trên host kh
 kiểm thử độc lập bằng sample. Tích hợp Kafka/NiFi/DAG của cả nhóm và benchmark
 toàn bộ dữ liệu thuộc các mốc sau, hiện chưa đánh dấu hoàn thành.
 
+## Chọn cách triển khai
+
+- **K3s trên ba Mac:** dùng [hướng dẫn hạ tầng](../deploy/k3s/README.md).
+  Job Spark chạy trực tiếp cần `SPARK_DRIVER_NODE_ROLE=storage` để chọn
+  ConfigMap `spark-config-k3s`. Các lệnh benchmark đã có thiết lập này.
+- **k3d trên một máy:** dùng các bước build, import, apply bên dưới.
+  Lệnh `bash scripts/spark-k8s.sh apply` cài ConfigMap `spark-config`.
+
 ## 1. Các file chính
 
 | File | Nội dung |

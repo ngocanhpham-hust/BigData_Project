@@ -24,7 +24,7 @@ cluster-status: ## Xem node và toàn bộ pod
 	kubectl get pods -A -o wide
 
 # ─── Manifest ───
-k8s-apply: ## Apply toàn bộ manifest trong k8s/
+k8s-apply: ## K3d một máy: apply manifest gốc trong k8s/
 	kubectl apply -f k8s/
 
 k8s-delete: ## Xoá toàn bộ manifest (giữ namespace)
