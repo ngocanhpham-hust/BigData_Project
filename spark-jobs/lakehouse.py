@@ -1,11 +1,15 @@
 """Shared Spark configuration, table contracts and deterministic cleaning."""
 import os
+import re
 
 from pyspark.sql import SparkSession, Window, functions as F, types as T
 
 DAILY_TABLE = "iceberg.stock.stock_prices_daily"
-RAW_QUOTES_TABLE = "iceberg.stock.quotes_raw"
-MINUTE_TABLE = "iceberg.stock.stock_quotes_minute"
+STREAM_NAMESPACE = os.getenv("STOCK_STREAM_NAMESPACE", "stock")
+if not re.fullmatch(r"[a-z][a-z0-9_]*", STREAM_NAMESPACE):
+    raise ValueError("STOCK_STREAM_NAMESPACE must be a lowercase SQL identifier")
+RAW_QUOTES_TABLE = f"iceberg.{STREAM_NAMESPACE}.quotes_raw"
+MINUTE_TABLE = f"iceberg.{STREAM_NAMESPACE}.stock_quotes_minute"
 DAILY_COLUMNS = ["symbol", "trade_date", "exchange", "open", "high", "low", "close",
                  "adj_close", "volume", "value"]
 PRICE_COLUMNS = ["open", "high", "low", "close"]
@@ -57,11 +61,19 @@ def build_spark(app_name="lakehouse"):
                    .config("spark.hadoop.fs.s3a.aws.credentials.provider", "org.apache.hadoop.fs.s3a.SimpleAWSCredentialsProvider")
                    .config("spark.hadoop.fs.s3a.path.style.access", "true")
                    .config("spark.hadoop.fs.s3a.connection.ssl.enabled", "false"))
+    if os.getenv("SPARK_STREAM_ROCKSDB") == "1":
+        builder = (builder
+                   .config("spark.sql.streaming.stateStore.providerClass",
+                           "org.apache.spark.sql.execution.streaming.state.RocksDBStateStoreProvider")
+                   .config("spark.sql.streaming.stateStore.rocksdb.boundedMemoryUsage", "true")
+                   .config("spark.sql.streaming.stateStore.rocksdb.maxMemoryUsageMB", "256"))
     return builder.getOrCreate()
 
 
 def ensure_tables(spark):
     spark.sql("CREATE NAMESPACE IF NOT EXISTS iceberg.stock")
+    if STREAM_NAMESPACE != "stock":
+        spark.sql(f"CREATE NAMESPACE IF NOT EXISTS iceberg.{STREAM_NAMESPACE}")
     spark.sql(f"""CREATE TABLE IF NOT EXISTS {DAILY_TABLE} (
         symbol STRING, trade_date DATE, exchange STRING,
         open DOUBLE, high DOUBLE, low DOUBLE, close DOUBLE, adj_close DOUBLE,

@@ -3,8 +3,16 @@
 Hệ thống **Data LakeHouse** phục vụ phân tích dữ liệu chứng khoán, triển khai trên
 **Kubernetes** (cụm k3d 3 node giả lập trên một máy 16GB RAM).
 
-> Trạng thái: đã có hạ tầng K8s (MinIO, PostgreSQL) và pipeline tối thiểu chạy được:
-> Parquet giá ngày → Spark làm sạch → bảng Iceberg → mô hình dbt. Kafka/NiFi/Trino/Airflow/OpenMetadata mới ở mức thiết kế (xem lộ trình).
+## Triển khai và nghiệm thu
+
+1. [Hạ tầng K3s trên ba Mac](deploy/k3s/README.md)
+2. [Kafka và NiFi](ingestion/README.md)
+3. [Spark, Trino, dbt và Airflow](analytics/README.md)
+4. [OpenMetadata và lineage](analytics/METADATA.md)
+
+Spark/Iceberg đã qua kiểm thử mẫu trên một cụm riêng. Theo dõi kết quả
+tích hợp, benchmark và bàn giao tại [bảng nghiệm thu](analytics/ACCEPTANCE.md).
+Các hướng dẫn k3d bên dưới vẫn phục vụ thử nghiệm một máy.
 
 ## 1. Kiến trúc tổng thể
 
@@ -98,6 +106,12 @@ brew install k3d kubectl
 
 ## 6. Bắt đầu
 
+**Cụm ba Mac:** dùng [quy trình K3s](deploy/k3s/README.md), rồi chạy
+[benchmark và kiểm thử](analytics/README.md). Quy trình này có ConfigMap Spark
+riêng, phân vai hai worker và lịch bật dịch vụ phù hợp với dung lượng từng máy.
+
+**Thử nghiệm k3d trên một máy** dùng các lệnh dưới đây.
+
 ```bash
 make cluster-up        # dựng cụm k3d 3 node + MinIO + PostgreSQL
 make k8s-status        # xem pod, PVC, service
@@ -117,19 +131,13 @@ Chi tiết: [`k8s/README.md`](k8s/README.md)
 
 ## 7. Ngân sách RAM & chiến lược chạy theo đợt
 
-Với 16 GB, không chạy tất cả thành phần đồng thời. Chia 2 đợt:
+Trên cụm ba Mac, lệnh benchmark chạy Spark ở đợt batch/streaming và bật Trino
+ở đợt truy vấn. Lịch chạy, bộ nhớ VM và cách bố trí ổ đĩa được ghi trong
+[hướng dẫn K3s](deploy/k3s/README.md) và [quy trình benchmark](analytics/README.md).
 
-```bash
-# Đợt 1 — Ingestion & Processing (NiFi → MinIO → Spark → Iceberg)
-kubectl -n lakehouse scale deployment trino openmetadata opensearch --replicas=0
-
-# Đợt 2 — Serving & Catalog (Trino query, OpenMetadata lineage)
-kubectl -n lakehouse scale deployment nifi kafka --replicas=0
-kubectl -n lakehouse scale deployment trino openmetadata opensearch --replicas=1
-```
-
-Lưu ý: ở đợt 2, bật **OpenSearch trước**, đợi `Running` rồi mới bật OpenMetadata —
-làm ngược lại OpenMetadata sẽ crash vì thiếu search engine.
+Khi thử bằng k3d một máy, kiểm tra tên tài nguyên qua `make k8s-status` và
+chỉ bật các dịch vụ cần cho đợt chạy hiện tại. OpenMetadata có thể chạy
+ở đợt riêng theo [hướng dẫn catalog](analytics/METADATA.md).
 
 ## 8. Lộ trình thực hiện
 
@@ -137,7 +145,7 @@ làm ngược lại OpenMetadata sẽ crash vì thiếu search engine.
 - [x] **GĐ 1** — Cụm k3d 3 node + namespace + MinIO + PostgreSQL
 - [ ] **GĐ 2** — Kafka + Spark-on-Kubernetes + NiFi
 - [x] **GĐ 3** — Iceberg JDBC catalog + pipeline raw → cleansed (`spark-jobs/batch_ingest.py`, đã chạy thử local)
-- [ ] **GĐ 4** — Trino + dbt (model dbt đã viết, chưa chạy trên Trino)
+- [ ] **GĐ 4** — Trino + dbt (có manifest, model và lệnh kiểm thử; chờ nghiệm thu trên cụm chung)
 - [ ] **GĐ 5** — Airflow + OpenMetadata + OpenSearch
 - [ ] **GĐ 6** — Đo hiệu năng + tự động hóa qua API
 - [ ] **GĐ 7** — Viết báo cáo + đóng gói

@@ -19,15 +19,24 @@ def start_raw(spark, transport, checkpoint, available_now=False):
 
 
 def start_clean(spark, checkpoint, available_now=False):
-    source = spark.readStream.format("iceberg").load(RAW_QUOTES_TABLE)
+    reader = spark.readStream.format("iceberg")
+    rows_per_batch = os.getenv("ICEBERG_MAX_ROWS_PER_BATCH")
+    if rows_per_batch:
+        reader = reader.option("streaming-max-rows-per-micro-batch", rows_per_batch)
+    source = reader.load(RAW_QUOTES_TABLE)
     clean = (parse_quotes(source)
              .withWatermark("ts", os.getenv("STREAM_WATERMARK", "10 minutes"))
              .dropDuplicatesWithinWatermark(["symbol", "ts", "source"]))
     writer = (clean.writeStream.format("iceberg").outputMode("append")
               .option("fanout-enabled", "true").option("checkpointLocation", checkpoint)
               .queryName("stock-quotes-minute"))
-    writer = writer.trigger(availableNow=True) if available_now else writer.trigger(
-        processingTime=os.getenv("STREAM_TRIGGER", "60 seconds"))
+    if available_now and rows_per_batch:
+        # Iceberg 1.5.2 implements admission control, but not AvailableNow.
+        writer = writer.trigger(processingTime="0 seconds")
+    elif available_now:
+        writer = writer.trigger(availableNow=True)
+    else:
+        writer = writer.trigger(processingTime=os.getenv("STREAM_TRIGGER", "60 seconds"))
     return writer.toTable(MINUTE_TABLE)
 
 
@@ -50,7 +59,10 @@ def main():
         if available:
             queries[0].awaitTermination()
         queries.append(start_clean(spark, root + "/minute", available))
-        if available:
+        if available and os.getenv("ICEBERG_MAX_ROWS_PER_BATCH"):
+            queries[-1].processAllAvailable()
+            queries[-1].stop()
+        elif available:
             queries[-1].awaitTermination()
         else:
             spark.streams.awaitAnyTermination()

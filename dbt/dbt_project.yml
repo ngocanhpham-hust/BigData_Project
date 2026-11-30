@@ -12,12 +12,9 @@ clean-targets: ["target", "dbt_packages"]
 
 models:
   lakehouse_stock:
-    staging:
-      +materialized: view
-    intermediate:
-      +materialized: view
-    marts:
-      +materialized: table
+    # The shared Spark JDBC catalog uses schema V0, which cannot store views.
+    +materialized: table
+    +on_table_exists: drop
 
 seeds:
   lakehouse_stock:

@@ -1,0 +1,41 @@
+"""Run the sample batch and curate results on the active Kubernetes context."""
+
+import os
+from pathlib import Path
+
+import pendulum
+from airflow import DAG
+from airflow.operators.bash import BashOperator
+
+ROOT = Path(__file__).resolve().parents[2]
+
+with DAG(
+    dag_id="lakehouse_batch_sample",
+    start_date=pendulum.datetime(2026, 1, 1, tz="Asia/Ho_Chi_Minh"),
+    schedule=None,
+    catchup=False,
+    max_active_runs=1,
+    tags=["lakehouse"],
+):
+    def task(name, command):
+        return BashOperator(
+            task_id=name,
+            bash_command=command,
+            cwd=str(ROOT),
+            env={
+                "DBT_BIN": os.getenv("DBT_BIN", "dbt"),
+                "DBT_PYTHON": os.getenv("DBT_PYTHON", "python3"),
+            },
+            append_env=True,
+        )
+
+    sample = task("land_sample", "bash analytics/pipeline.sh sample")
+    batch = task(
+        "spark_batch",
+        "bash analytics/pipeline.sh batch RAW_PATH=s3a://raw-zone/samples/stock_prices_daily",
+    )
+    curate = task(
+        "trino_dbt",
+        "bash analytics/pipeline.sh dbt data/sample/dim_symbol_sample.csv",
+    )
+    sample >> batch >> curate
