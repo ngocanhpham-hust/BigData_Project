@@ -1,0 +1,12 @@
+# Only this Spark Dockerfile uses the allowlist; other team builds keep their own context.
+**
+!spark/
+!spark/**
+!spark-jobs/
+!spark-jobs/*.py
+!data/
+!data/sample/
+!data/sample/*.csv
+!tests/
+!tests/spark/
+!tests/spark/*.py
