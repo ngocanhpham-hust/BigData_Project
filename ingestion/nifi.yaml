@@ -1,0 +1,72 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: nifi-conf
+  namespace: lakehouse
+spec:
+  storageClassName: local-path
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nifi
+  namespace: lakehouse
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: nifi}
+  template:
+    metadata:
+      labels: {app: nifi}
+    spec:
+      nodeSelector: {lakehouse-role: storage}
+      securityContext: {fsGroup: 1000}
+      initContainers:
+        - name: copy-conf
+          image: apache/nifi:1.28.1
+          command: [/bin/bash, -ec]
+          args:
+            - |
+              if [ ! -s /persistent/nifi.properties ]; then
+                cp -R /opt/nifi/nifi-current/conf/. /persistent/
+              fi
+          volumeMounts:
+            - {name: conf, mountPath: /persistent}
+      containers:
+        - name: nifi
+          image: apache/nifi:1.28.1
+          envFrom:
+            - secretRef: {name: nifi-login}
+          env:
+            - {name: NIFI_WEB_HTTPS_PORT, value: "8443"}
+            - {name: NIFI_WEB_PROXY_HOST, value: "localhost:8443,127.0.0.1:8443"}
+            - {name: NIFI_JVM_HEAP_INIT, value: 512m}
+            - {name: NIFI_JVM_HEAP_MAX, value: 1024m}
+          ports:
+            - {name: https, containerPort: 8443}
+          readinessProbe:
+            tcpSocket: {port: https}
+            initialDelaySeconds: 15
+          resources:
+            requests: {cpu: 250m, memory: 1250Mi}
+            limits: {memory: 2Gi}
+          volumeMounts:
+            - {name: conf, mountPath: /opt/nifi/nifi-current/conf}
+      volumes:
+        - name: conf
+          persistentVolumeClaim: {claimName: nifi-conf}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nifi
+  namespace: lakehouse
+spec:
+  selector: {app: nifi}
+  ports:
+    - {name: https, port: 8443, targetPort: https}
