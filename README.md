@@ -1,7 +1,7 @@
 # Data LakeHouse — Phân tích dữ liệu chứng khoán
 
 Hệ thống **Data LakeHouse** phục vụ phân tích dữ liệu chứng khoán, triển khai trên
-**Kubernetes** (cụm k3d 3 node giả lập trên một máy 16GB RAM).
+**Kubernetes**. Hai cách dựng: cụm k3d 3 node trên một máy 16GB RAM (thử nghiệm nhanh, mục 5–6) hoặc K3s trên ba Mac (cụm chính để nghiệm thu và benchmark, xem `deploy/k3s`).
 
 ## Triển khai và nghiệm thu
 
@@ -143,11 +143,11 @@ chỉ bật các dịch vụ cần cho đợt chạy hiện tại. OpenMetadata 
 
 - [x] **GĐ 0** — Chốt dữ liệu, kiến trúc, cấu trúc dự án
 - [x] **GĐ 1** — Cụm k3d 3 node + namespace + MinIO + PostgreSQL
-- [ ] **GĐ 2** — Kafka + Spark-on-Kubernetes + NiFi
-- [x] **GĐ 3** — Iceberg JDBC catalog + pipeline raw → cleansed (`spark-jobs/batch_ingest.py`, đã chạy thử local)
+- [ ] **GĐ 2** — Kafka + Spark-on-Kubernetes + NiFi (đã có manifest và Spark chạy thử trên K8s; NiFi chưa có flow, chưa nghiệm thu trên cụm chung)
+- [x] **GĐ 3** — Iceberg JDBC catalog + pipeline raw → cleansed (`spark-jobs/batch_ingest.py` MERGE theo khóa, có test tích hợp; chưa chạy dữ liệu đầy đủ)
 - [ ] **GĐ 4** — Trino + dbt (có manifest, model và lệnh kiểm thử; chờ nghiệm thu trên cụm chung)
-- [ ] **GĐ 5** — Airflow + OpenMetadata + OpenSearch
-- [ ] **GĐ 6** — Đo hiệu năng + tự động hóa qua API
+- [ ] **GĐ 5** — Airflow + OpenMetadata + OpenSearch (có DAG demo gồm cả bảo trì Iceberg, chạy trên host; OpenMetadata mới có hướng dẫn, chưa có manifest)
+- [ ] **GĐ 6** — Đo hiệu năng + tự động hóa qua API (có `analytics/benchmark.sh`; bằng chứng ghi ở `analytics/ACCEPTANCE.md`, hiện đều là "Chờ chạy")
 - [ ] **GĐ 7** — Viết báo cáo + đóng gói
 
 ## 9. Ghi chú
