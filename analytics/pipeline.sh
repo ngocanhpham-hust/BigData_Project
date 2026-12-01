@@ -2,7 +2,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
-mode="${1:?Usage: bash analytics/pipeline.sh sample|batch|stream|dbt|smoke [args]}"
+mode="${1:?Usage: bash analytics/pipeline.sh sample|batch|stream|dbt|maintenance|smoke [args]}"
 shift
 
 spark_job() {
@@ -31,6 +31,7 @@ case "$mode" in
       "STOCK_STREAM_NAMESPACE=${STOCK_STREAM_NAMESPACE:-stock}" \
       "EXPECTED_STREAM_ROWS=${EXPECTED_STREAM_ROWS:-}"
     ;;
+  maintenance) spark_job maintenance "$@" ;;
   dbt) bash analytics/dbt.sh "$@" ;;
   smoke)
     spark_job sample

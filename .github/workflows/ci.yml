@@ -1,0 +1,39 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Cài công cụ
+        run: pip install -r analytics/requirements.txt pyyaml
+      - name: Biên dịch Python (Spark jobs, ETL, DAG)
+        run: python -m compileall -q spark-jobs etl ingestion airflow spark scripts
+      - name: Kiểm tra cú pháp shell
+        run: |
+          for f in $(git ls-files '*.sh'); do bash -n "$f"; done
+      - name: Kiểm tra cú pháp YAML manifest
+        run: |
+          python - <<'PY'
+          import glob, yaml
+          files = [f for d in ("k8s", "ingestion", "deploy", "analytics", "tests") for f in glob.glob(f"{d}/**/*.y*ml", recursive=True)]
+          for f in files:
+              list(yaml.safe_load_all(open(f)))
+          print(f"OK {len(files)} file YAML")
+          PY
+      - name: dbt parse (không cần kết nối Trino)
+        run: |
+          mkdir -p /tmp/dbtp/dbt/seeds
+          cp dbt/dbt_project.yml /tmp/dbtp/dbt/
+          cp -R dbt/models dbt/tests /tmp/dbtp/dbt/
+          cp data/sample/dim_symbol_sample.csv /tmp/dbtp/dbt/seeds/seed_dim_symbol.csv
+          cp dbt/profiles.example.yml /tmp/dbtp/profiles.yml
+          dbt parse --project-dir /tmp/dbtp/dbt --profiles-dir /tmp/dbtp

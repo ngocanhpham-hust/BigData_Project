@@ -89,3 +89,6 @@ report/*.docx
 
 # File mau nho cho team test luong (duoc commit)
 !data/sample/*.csv
+
+# Tai lieu bai giang cua giang vien (giu local, khong dua vao repo)
+slide 2026/

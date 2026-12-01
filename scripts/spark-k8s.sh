@@ -14,7 +14,7 @@ case "${1:-}" in
   apply)
     kubectl apply -f "${ROOT}/k8s/40-spark-rbac.yaml" -f "${ROOT}/k8s/41-spark-config.yaml"
     ;;
-  sample|batch|stream|verify)
+  sample|batch|stream|verify|maintenance)
     # Use kubectl's local object transformation, leaving the shared template unchanged.
     # Arguments after MODE are explicit environment overrides, e.g. RAW_PATH=...
     mode="$1"; shift
@@ -41,7 +41,7 @@ json.dump(job, sys.stdout)
 ' | kubectl create -f -
     ;;
   *)
-    echo 'Usage: bash scripts/spark-k8s.sh build|import|apply|sample|batch|stream|verify [KEY=VALUE ...]' >&2
+    echo 'Usage: bash scripts/spark-k8s.sh build|import|apply|sample|batch|stream|verify|maintenance [KEY=VALUE ...]' >&2
     echo 'import/apply are for k3d. For K3s use deploy/k3s/apply.sh and set SPARK_DRIVER_NODE_ROLE=storage for jobs.' >&2
     exit 2
     ;;

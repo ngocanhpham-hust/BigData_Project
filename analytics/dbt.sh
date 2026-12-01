@@ -13,9 +13,10 @@ cleanup() {
   rm -rf "$temp"
 }
 trap cleanup EXIT
-mkdir -p "$temp/dbt/models" "$temp/dbt/seeds"
+mkdir -p "$temp/dbt/models" "$temp/dbt/seeds" "$temp/dbt/tests"
 cp "$ROOT/dbt/dbt_project.yml" "$temp/dbt/"
 cp -R "$ROOT/dbt/models/." "$temp/dbt/models/"
+cp -R "$ROOT/dbt/tests/." "$temp/dbt/tests/"
 cp "$seed" "$temp/dbt/seeds/seed_dim_symbol.csv"
 
 kubectl -n lakehouse port-forward --address 127.0.0.1 svc/trino-coordinator "$port:8080" >"$temp/forward.log" 2>&1 &

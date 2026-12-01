@@ -38,4 +38,5 @@ with DAG(
         "trino_dbt",
         "bash analytics/pipeline.sh dbt data/sample/dim_symbol_sample.csv",
     )
-    sample >> batch >> curate
+    maintain = task("iceberg_maintenance", "bash analytics/pipeline.sh maintenance")
+    sample >> batch >> curate >> maintain
