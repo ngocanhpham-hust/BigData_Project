@@ -70,7 +70,8 @@ lakehouse_stock:
       threads: 2
 EOF_PROFILE
 
-dbt=("${DBT_BIN:-dbt}" --project-dir "$temp/dbt" --profiles-dir "$temp")
-"${dbt[@]}" seed --full-refresh
-"${dbt[@]}" run
-"${dbt[@]}" test
+dbt_bin="${DBT_BIN:-dbt}"
+opts=(--project-dir "$temp/dbt" --profiles-dir "$temp")
+"$dbt_bin" seed --full-refresh "${opts[@]}"
+"$dbt_bin" run "${opts[@]}"
+"$dbt_bin" test "${opts[@]}"
