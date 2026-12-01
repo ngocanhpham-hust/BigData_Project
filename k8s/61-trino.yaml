@@ -34,7 +34,7 @@ spec:
               mkdir -p /etc/trino/catalog
               cp -L /config/catalog/*.properties /etc/trino/catalog/
               cp /config/coordinator.properties /etc/trino/config.properties
-              echo "node.id=$(hostname)" >> /etc/trino/node.properties
+              echo "node.id=${HOSTNAME}" >> /etc/trino/node.properties
               exec /usr/lib/trino/bin/run-trino
           envFrom:
             - secretRef:
@@ -111,7 +111,7 @@ spec:
               mkdir -p /etc/trino/catalog
               cp -L /config/catalog/*.properties /etc/trino/catalog/
               cp /config/worker.properties /etc/trino/config.properties
-              echo "node.id=$(hostname)" >> /etc/trino/node.properties
+              echo "node.id=${HOSTNAME}" >> /etc/trino/node.properties
               exec /usr/lib/trino/bin/run-trino
           envFrom:
             - secretRef:
