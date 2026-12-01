@@ -5,7 +5,8 @@ case "${1:-}" in
   batch) job=batch_ingest.py ;;
   stream) job=streaming_ingest.py ;;
   verify) job=verify_tables.py ;;
-  *) echo 'Usage: submit.sh sample|batch|stream|verify' >&2; exit 2 ;;
+  maintenance) job=maintenance.py ;;
+  *) echo 'Usage: submit.sh sample|batch|stream|verify|maintenance' >&2; exit 2 ;;
 esac
 exec /opt/spark/bin/spark-submit \
   --master k8s://https://kubernetes.default.svc:443 \
