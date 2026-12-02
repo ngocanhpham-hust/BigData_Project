@@ -3,6 +3,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 seed="${1:?Usage: bash analytics/dbt.sh DIM_SYMBOL_CSV}"
 port="${TRINO_PORT:-18080}"
+schema="${DBT_SCHEMA:-analytics}"
+[[ "$schema" =~ ^[a-z][a-z0-9_]*$ ]] || { echo "DBT_SCHEMA must be a lowercase SQL identifier" >&2; exit 2; }
 temp="$(mktemp -d)"
 pid=
 cleanup() {
@@ -38,7 +40,7 @@ if [[ "$attempt" -eq 30 ]]; then
   exit 1
 fi
 
-TRINO_PORT="$port" "${DBT_PYTHON:-python3}" - <<'PY'
+TRINO_PORT="$port" DBT_SCHEMA="$schema" "${DBT_PYTHON:-python3}" - <<'PY'
 import os
 from trino.dbapi import connect
 
@@ -49,8 +51,8 @@ if not daily_rows:
     raise RuntimeError("Spark daily table is empty")
 print(f"[trino] daily_rows={daily_rows}", flush=True)
 cursor.execute(
-    "CREATE SCHEMA IF NOT EXISTS iceberg.analytics "
-    "WITH (location = 's3://curated-zone/analytics')"
+    f"CREATE SCHEMA IF NOT EXISTS iceberg.{os.environ['DBT_SCHEMA']} "
+    f"WITH (location = 's3://curated-zone/{os.environ['DBT_SCHEMA']}')"
 )
 cursor.fetchall()
 PY
@@ -66,11 +68,12 @@ lakehouse_stock:
       port: $port
       user: dbt
       database: iceberg
-      schema: analytics
+      schema: $schema
       threads: 2
 EOF_PROFILE
 
-dbt=("${DBT_BIN:-dbt}" --project-dir "$temp/dbt" --profiles-dir "$temp")
-"${dbt[@]}" seed --full-refresh
-"${dbt[@]}" run
-"${dbt[@]}" test
+dbt_bin="${DBT_BIN:-dbt}"
+opts=(--project-dir "$temp/dbt" --profiles-dir "$temp")
+"$dbt_bin" seed --full-refresh "${opts[@]}"
+"$dbt_bin" run "${opts[@]}"
+"$dbt_bin" test "${opts[@]}"

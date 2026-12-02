@@ -25,6 +25,9 @@ with DAG(
             env={
                 "DBT_BIN": os.getenv("DBT_BIN", "dbt"),
                 "DBT_PYTHON": os.getenv("DBT_PYTHON", "python3"),
+                # Keep demo output out of the schema that holds full-data models.
+                "DBT_SCHEMA": os.getenv("DBT_SCHEMA", "analytics_sample"),
+                "SPARK_DRIVER_NODE_ROLE": os.getenv("SPARK_DRIVER_NODE_ROLE", ""),
             },
             append_env=True,
         )
@@ -36,7 +39,8 @@ with DAG(
     )
     curate = task(
         "trino_dbt",
-        "bash analytics/pipeline.sh dbt data/sample/dim_symbol_sample.csv",
+        "bash analytics/pipeline.sh dbt "
+        + os.getenv("DIM_SYMBOL_CSV", "data/sample/dim_symbol_sample.csv"),
     )
     maintain = task("iceberg_maintenance", "bash analytics/pipeline.sh maintenance")
     sample >> batch >> curate >> maintain

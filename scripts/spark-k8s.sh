@@ -38,7 +38,7 @@ container["command"][-1] = mode
 if mode == "stream":
     job["spec"].pop("ttlSecondsAfterFinished", None)
 json.dump(job, sys.stdout)
-' | kubectl create -f -
+' | kubectl create -f - -o name
     ;;
   *)
     echo 'Usage: bash scripts/spark-k8s.sh build|import|apply|sample|batch|stream|verify|maintenance [KEY=VALUE ...]' >&2

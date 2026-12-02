@@ -4,11 +4,20 @@ resources:
   - ../../k8s/60-trino-config.yaml
   - ../../k8s/61-trino.yaml
 patches:
+  # Coordinator ở storage; worker chạy trên compute để có RAM cho truy vấn lớn
   - target:
       kind: Deployment
-      name: trino-coordinator|trino-worker
+      name: trino-coordinator
     patch: |-
       - op: add
         path: /spec/template/spec/nodeSelector
         value:
           lakehouse-role: storage
+  - target:
+      kind: Deployment
+      name: trino-worker
+    patch: |-
+      - op: add
+        path: /spec/template/spec/nodeSelector
+        value:
+          lakehouse-role: compute

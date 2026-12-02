@@ -44,6 +44,8 @@ spec:
             - secretRef: {name: nifi-login}
           env:
             - {name: NIFI_WEB_HTTPS_PORT, value: "8443"}
+            # Bind every interface so kubectl port-forward (pod loopback) can reach the UI.
+            - {name: NIFI_WEB_HTTPS_HOST, value: "0.0.0.0"}
             - {name: NIFI_WEB_PROXY_HOST, value: "localhost:8443,127.0.0.1:8443"}
             - {name: NIFI_JVM_HEAP_INIT, value: 512m}
             - {name: NIFI_JVM_HEAP_MAX, value: 1024m}

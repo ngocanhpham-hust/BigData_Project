@@ -12,14 +12,15 @@ data:
     node-scheduler.include-coordinator=false
     http-server.http.port=8080
     discovery.uri=http://trino-coordinator:8080
-    query.max-memory=512MB
+    query.max-memory=1GB
     memory.heap-headroom-per-node=256MB
   worker-config.properties: |
     coordinator=false
     http-server.http.port=8080
     discovery.uri=http://trino-coordinator:8080
-    query.max-memory=512MB
-    memory.heap-headroom-per-node=256MB
+    query.max-memory=1GB
+    query.max-memory-per-node=1GB
+    memory.heap-headroom-per-node=512MB
   node.properties: |
     node.environment=lakehouse
     node.data-dir=/data/trino
@@ -45,8 +46,9 @@ data:
     iceberg.jdbc-catalog.connection-url=jdbc:postgresql://postgres-service:5432/metastore
     iceberg.jdbc-catalog.connection-user=${ENV:POSTGRES_USER}
     iceberg.jdbc-catalog.connection-password=${ENV:POSTGRES_PASSWORD}
-    # Iceberg 1.5.2 (Spark) tạo bảng catalog theo schema V0
-    iceberg.jdbc-catalog.schema-version=V0
+    # Spark (Iceberg 1.5.2) tạo catalog theo schema V0, nhưng Trino 483 cần V1 để liệt kê bảng.
+    # V1 chỉ thêm cột iceberg_type (rỗng = bảng), Spark dùng V0 vẫn đọc ghi bình thường.
+    iceberg.jdbc-catalog.schema-version=V1
     iceberg.jdbc-catalog.default-warehouse-dir=s3://cleansed-zone/warehouse
     fs.s3.enabled=true
     s3.endpoint=http://minio-service:9000
