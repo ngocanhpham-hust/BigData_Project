@@ -73,21 +73,21 @@ SPEC = [
     ("symbols", STD + "GenerateFlowFile", "nifi-standard-nar", 0, 0,
      {"generate-ff-custom-text": "\n".join(SYMBOLS), "File Size": "0B"}, [],
      {"schedulingPeriod": PERIOD, "schedulingStrategy": "TIMER_DRIVEN"}),
-    ("one-symbol-per-flowfile", STD + "SplitText", "nifi-standard-nar", 0, 150,
+    ("one-symbol-per-flowfile", STD + "SplitText", "nifi-standard-nar", 600, 0,
      {"Line Split Count": "1", "Header Line Count": "0", "Remove Trailing Newlines": "true"},
      ["failure", "original"], None),
-    ("read-symbol", STD + "ExtractText", "nifi-standard-nar", 0, 300,
+    ("read-symbol", STD + "ExtractText", "nifi-standard-nar", 1200, 0,
      {"symbol": r"(\w+)"}, ["unmatched"], None),
-    ("time-window", "org.apache.nifi.processors.attributes.UpdateAttribute", "nifi-update-attribute-nar", 0, 450,
+    ("time-window", "org.apache.nifi.processors.attributes.UpdateAttribute", "nifi-update-attribute-nar", 1800, 0,
      {"to": "${now():toNumber():divide(1000)}",
       "from": "${now():toNumber():divide(1000):minus(%d)}" % WINDOW}, [], None),
-    ("vndirect-dchart-1m", STD + "InvokeHTTP", "nifi-standard-nar", 0, 600,
+    ("vndirect-dchart-1m", STD + "InvokeHTTP", "nifi-standard-nar", 1800, 400,
      {"HTTP Method": "GET", "Remote URL": API + "?resolution=1&symbol=${symbol}&from=${from}&to=${to}",
       "Connection Timeout": "30 secs", "Read Timeout": "60 secs", "Useragent": USER_AGENT},
      ["Failure", "No Retry", "Original", "Retry"], None),
-    ("to-ndjson-bars", "org.apache.nifi.processors.script.ExecuteScript", "nifi-scripting-nar", 400, 600,
+    ("to-ndjson-bars", "org.apache.nifi.processors.script.ExecuteScript", "nifi-scripting-nar", 1200, 400,
      {"Script Engine": "Groovy", "Script Body": GROOVY}, [], None),
-    ("publish-kafka", "org.apache.nifi.processors.kafka.pubsub.PublishKafka_2_6", "nifi-kafka-2-6-nar", 400, 300,
+    ("publish-kafka", "org.apache.nifi.processors.kafka.pubsub.PublishKafka_2_6", "nifi-kafka-2-6-nar", 600, 400,
      {"bootstrap.servers": BOOTSTRAP, "topic": TOPIC, "acks": "all", "kafka-key": "${symbol}",
       "message-demarcator": "\n", "use-transactions": "false"}, ["success"], None),
 ]
@@ -173,7 +173,7 @@ def apply(token, start):
             p = existing[old]
             ids[name] = p["id"]
             call("PUT", f"/processors/{p['id']}", {"revision": p["revision"],
-                                                   "component": {"id": p["id"], "name": name, "config": cfg}}, token)
+                                                   "component": {"id": p["id"], "name": name, "position": {"x": x, "y": y}, "config": cfg}}, token)
         else:
             comp = {"name": name, "type": typ, "bundle": {"group": "org.apache.nifi", "artifact": nar, "version": VERSION},
                     "position": {"x": x, "y": y}, "config": cfg}
@@ -182,7 +182,7 @@ def apply(token, start):
         print("  ok", name)
     if not existing:
         funnel = json.loads(call("POST", f"/process-groups/{group}/funnels", {
-            "revision": {"version": 0}, "component": {"position": {"x": 800, "y": 450}}}, token))["id"]
+            "revision": {"version": 0}, "component": {"position": {"x": 0, "y": 420}}}, token))["id"]
 
         def connect(src, dst, rel, dst_type="PROCESSOR"):
             call("POST", f"/process-groups/{group}/connections", {"revision": {"version": 0}, "component": {
@@ -193,6 +193,10 @@ def apply(token, start):
             connect(ids[a], ids[b], rel)
         connect(ids["to-ndjson-bars"], funnel, "failure", "FUNNEL")
         connect(ids["publish-kafka"], funnel, "failure", "FUNNEL")
+    if existing:  # luồng cũ: dời funnel về bố cục mới
+        for f in json.loads(call("GET", f"/process-groups/{group}/funnels", token=token))["funnels"]:
+            call("PUT", f"/funnels/{f['id']}", {"revision": f["revision"], "component": {
+                "id": f["id"], "position": {"x": 0, "y": 420}}}, token)
     bad = [n for n, i in ids.items()
            if json.loads(call("GET", f"/processors/{i}", token=token))["component"]["validationStatus"] != "VALID"]
     if bad:
