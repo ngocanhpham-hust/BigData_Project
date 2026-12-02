@@ -8,7 +8,7 @@ Nguồn và tính chất dữ liệu, tách bạch:
 | Dữ liệu | Tính chất |
 |---|---|
 | Giá ngày, 4.048.907 dòng, 1.519 mã | Do nhóm crawl ngày 21/10, chưa xác minh được nguồn gốc |
-| Nến phút thật, 3.374 nến, 5 mã (FPT, HPG, SSI, VCB, VNM) | Lấy qua NiFi từ endpoint chart công khai của VNDirect (không chính thức, chỉ dùng cho demo), 5 ngày giao dịch gần nhất |
+| Nến phút thật, 3.394 nến, 5 mã (FPT, HPG, SSI, VCB, VNM) | Lấy qua NiFi từ endpoint chart công khai của VNDirect (không chính thức, chỉ dùng cho demo), 5 ngày giao dịch gần nhất |
 | Nến phút 30.000.000 dòng | **Dữ liệu tổng hợp** do `benchmark.sh` sinh ra để đo tải, không phải dữ liệu thị trường |
 
 | Hạng mục | Kết quả cụm thật | Trạng thái |
@@ -18,7 +18,7 @@ Nguồn và tính chất dữ liệu, tách bạch:
 | Batch (mẫu) | 100 dòng mẫu, 100 dòng nhận, 100 dòng tại Trino; verify PASS | Đạt |
 | dbt | Seed 1/1, model 9/9, test 24/24, kiểm tra lại cuối cùng vẫn đạt. Lần chạy sau benchmark: seed 27 s, model 53 s, test 31 s (Trino vừa khởi động nên chạy nguội); lần chạy trước đó khi Trino đã ấm: seed 6,75 s, model 22,2 s, test 7,8 s. `mart_ma_latest` có 1.507 mã; `mart_liquidity_sector_monthly` có 3.137 dòng theo ngành và tháng | Đạt |
 | Kafka/Spark (mẫu) | 100 dòng raw, 100 dòng minute; verify PASS | Đạt |
-| NiFi/API | Luồng NiFi (dựng và chạy lại bằng `ingestion/nifi_flow.py`, đang chạy định kỳ mỗi 10 phút, mỗi lần lấy 15 phút gần nhất, bỏ qua khi sàn đóng cửa) gồm 7 processor trong group `real-minute-quotes`: `GenerateFlowFile` (danh sách mã) → `SplitText` → `ExtractText` → `UpdateAttribute` (cửa sổ 5 ngày) → `InvokeHTTP` → `ExecuteScript` (đổi mảng t/o/h/l/c/v thành từng nến JSON, giờ Asia/Ho_Chi_Minh) → `PublishKafka` vào topic `stock-quotes-real`. Kafka nhận 3.374 message; Spark nạp `quotes_raw` 3.374 và `stock_quotes_minute` 3.374 dòng (namespace `stock_real`), verify PASS. Trên 5 mã, mỗi mã khoảng 676 nến, từ 2026-11-27 11:15 đến 2026-12-02 11:13 (giờ Việt Nam). Không có nến sai (`high < low` hoặc giá <= 0). Đối chiếu 2 nến đầu với API gốc, khớp. API ban đầu trả 403 với User-Agent mặc định của NiFi; đã đặt User-Agent mô tả trung thực (không giả trình duyệt) và API trả bình thường | Đạt |
+| NiFi/API | Luồng NiFi (dựng và chạy lại bằng `ingestion/nifi_flow.py`, đang chạy định kỳ mỗi 10 phút, mỗi lần lấy 15 phút gần nhất, bỏ qua khi sàn đóng cửa) gồm 7 processor trong group `real-minute-quotes`: `GenerateFlowFile` (danh sách mã) → `SplitText` → `ExtractText` → `UpdateAttribute` (cửa sổ 5 ngày) → `InvokeHTTP` → `ExecuteScript` (đổi mảng t/o/h/l/c/v thành từng nến JSON, giờ Asia/Ho_Chi_Minh) → `PublishKafka` vào topic `stock-quotes-real`. Kafka nhận 3.394 message; Spark nạp `quotes_raw` 3.394 và `stock_quotes_minute` 3.394 dòng (namespace `stock_real`), verify PASS. Lần chạy cuối (02/12/2026, sau 13:00 khi sàn mở lại) luồng tự lấy thêm 20 nến mới (Kafka tăng từ 3.374 lên 3.394), Spark nạp thêm đúng 20 dòng, raw = minute = 3.394. Trên 5 mã, mỗi mã khoảng 676 nến, từ 2026-11-27 11:15 đến 2026-12-02 11:13 (giờ Việt Nam). Không có nến sai (`high < low` hoặc giá <= 0). Đối chiếu 2 nến đầu với API gốc, khớp. API ban đầu trả 403 với User-Agent mặc định của NiFi; đã đặt User-Agent mô tả trung thực (không giả trình duyệt) và API trả bình thường | Đạt |
 | Airflow | DAG `lakehouse_batch_sample` có bốn task: `land_sample` 18 s, `spark_batch` 28 s (verify 22 s), `trino_dbt`, `iceberg_maintenance` 25 s. Lần chạy cuối cả bốn thành công, tổng 2 phút 38 s (`airflow dags test`, chạy trên host, chưa qua scheduler). Lịch sử có 3 lần chạy: 2 lần lỗi ở `trino_dbt` do dim mẫu 5 mã không khớp bảng nguồn đầy đủ (test `relationships`, 2.632.116 dòng), và 1 lần thành công khi dùng dim đầy đủ qua `DIM_SYMBOL_CSV`. Trên cụm chỉ có dữ liệu mẫu, DAG chạy với dim mẫu như mặc định | Đạt (có điều kiện) |
 | Catalog | OpenMetadata 1.12.15 (Docker, máy Pro) đã nhận 27 bảng từ Trino (3 bảng `stock`, 10 `analytics`, 10 `analytics_sample`, 2 `stock_real`, 2 `stock_benchmark_peak01`), 0 lỗi. Lineage dbt có 11 cạnh từ `stock_prices_daily` qua `stg_stock_prices` tới fact và mart, kèm 24 test case, trong đó 23 có kết quả Success. Test `relationships` đã đạt trong `dbt test` nhưng OpenMetadata không gắn kết quả cho test có tên bị rút gọn kèm mã băm (giới hạn của bộ đọc dbt) | Đạt (còn 1 test chưa hiện kết quả) |
 | Giá ngày đầy đủ | 4.048.907 dòng đầu vào, 2.649.309 dòng hợp lệ, 1.399.598 dòng bị lọc hoặc trùng. Trino đếm 2.649.309 dòng ở bảng nguồn và cả `fact_stock_price`. Batch 52–59 s, verify 20 s | Đạt |
@@ -41,7 +41,7 @@ và 2.322 MiB RAM. Trong pha dbt, Trino worker đỉnh 3.122m CPU và 2.681 MiB 
 (5 GB RAM).
 
 Dung lượng đĩa trước và sau đợt đo: `storage` 23,64 → 23,77 GB, `compute` 8,43 → 8,42 GB,
-`master` 12,44 GB không đổi (đĩa 30 GB mỗi node, `compute` 23 GB).
+`master` 12,44 GB không đổi (đĩa 30 GB mỗi node, `compute` 23 GB; đĩa `storage` sau đó được mở rộng thêm 8 GB lên 38 GB).
 
 ## Phiên bản
 
@@ -62,7 +62,7 @@ NiFi 1.28.1, Airflow 2.10.5, OpenMetadata 1.12.15.
 
 - Ảnh chụp màn hình do nhóm tạo để đưa vào báo cáo và slide.
 - Luồng NiFi được dựng bằng script `ingestion/nifi_flow.py` qua REST API, chưa có tệp xuất luồng của NiFi.
-- Luồng NiFi định kỳ chưa được quan sát lấy dữ liệu mới, vì lúc dựng sàn đang nghỉ trưa (API trả `no_data`).
+- Chỉ quan sát được NiFi lấy dữ liệu mới trong một chu kỳ ngắn sau 13:00 (20 nến). Chưa theo dõi liên tục cả phiên giao dịch.
 - Nguồn nến phút thật là endpoint công khai không chính thức, có thể bị đổi hoặc chặn.
 
 Giữ địa chỉ riêng, token, kubeconfig và thông tin đăng nhập ở ngoài bộ bàn giao.
