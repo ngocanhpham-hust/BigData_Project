@@ -10,8 +10,9 @@ Hệ thống **Data LakeHouse** phục vụ phân tích dữ liệu chứng kho�
 3. [Spark, Trino, dbt và Airflow](analytics/README.md)
 4. [OpenMetadata và lineage](analytics/METADATA.md)
 
-Spark/Iceberg đã qua kiểm thử mẫu trên một cụm riêng. Theo dõi kết quả
-tích hợp, benchmark và bàn giao tại [bảng nghiệm thu](analytics/ACCEPTANCE.md).
+Toàn bộ luồng (NiFi → Kafka → Spark → Iceberg → dbt/Trino, Airflow, OpenMetadata) đã chạy thật
+trên cụm K3s ba VM, gồm giá ngày đầy đủ và nến phút thật. Số liệu, đỉnh tài nguyên, sự cố và hạn chế
+ghi tại [bảng nghiệm thu](analytics/ACCEPTANCE.md).
 Các hướng dẫn k3d bên dưới vẫn phục vụ thử nghiệm một máy.
 
 ## 1. Kiến trúc tổng thể
@@ -55,14 +56,13 @@ Nguồn ngoài (API chứng khoán / DB / file)
 | Apache Kafka | Message broker (KRaft, không Zookeeper) | 3.7.0 |
 | Apache Spark | Xử lý batch + streaming, chạy on-Kubernetes | 3.5.1 |
 | Apache Iceberg | Table format (ACID, time travel) | 1.5.2 |
-| Apache NiFi | Thu thập & chuẩn hóa dữ liệu | 1.26.0 |
-| Trino | SQL query engine phân tán | v483+ |
-| Apache Airflow | Lập lịch & điều phối | 2.9.1 |
-| OpenMetadata | Metadata catalog & lineage | 1.3.1 |
-| OpenSearch | Search index cho OpenMetadata | 2.12.0 |
-| dbt | Mô hình hóa dữ liệu (ELT) | 1.7+ |
+| Apache NiFi | Thu thập & chuẩn hóa dữ liệu | 1.28.1 |
+| Trino | SQL query engine phân tán | 483 |
+| Apache Airflow | Lập lịch & điều phối | 2.10.5 |
+| OpenMetadata | Metadata catalog & lineage | 1.12.15 (Docker) |
+| dbt | Mô hình hóa dữ liệu (ELT) | dbt-core 1.9.8, dbt-trino 1.9.3 |
 
-**Đã cắt để vừa 16GB RAM:** Superset, CKAN. OpenSearch + OpenMetadata chạy theo đợt.
+**Đã cắt để vừa RAM:** Superset, CKAN. OpenMetadata (kèm OpenSearch) chạy bằng Docker trên máy riêng, theo đợt.
 
 ## 3. Topology cụm k3d
 
@@ -84,7 +84,11 @@ Cổng map ra host: MinIO console `30090`, MinIO API `30000`, PostgreSQL `30432`
 │   ├── 10-minio.yaml
 │   ├── 11-minio-buckets-job.yaml
 │   └── 20-postgres.yaml
-├── scripts/             # create-cluster.sh
+├── scripts/             # create-cluster.sh, k3s-image-sync.sh, open-ui.sh, spark-k8s.sh
+├── ingestion/           # Kafka, NiFi (manifest + nifi_flow.py dựng luồng qua REST API)
+├── analytics/           # Trino, dbt, benchmark, nến phút thật, nghiệm thu, catalog
+├── airflow/             # DAG lakehouse_batch_sample
+├── deploy/k3s/          # manifest và script dựng cụm K3s ba VM
 ├── spark-jobs/          # job Spark batch & streaming ghi Iceberg
 ├── dbt/                 # dbt project: staging → marts
 ├── etl/                 # script lấy dữ liệu API chứng khoán
@@ -143,12 +147,12 @@ chỉ bật các dịch vụ cần cho đợt chạy hiện tại. OpenMetadata 
 
 - [x] **GĐ 0** — Chốt dữ liệu, kiến trúc, cấu trúc dự án
 - [x] **GĐ 1** — Cụm k3d 3 node + namespace + MinIO + PostgreSQL
-- [ ] **GĐ 2** — Kafka + Spark-on-Kubernetes + NiFi (đã có manifest và Spark chạy thử trên K8s; NiFi chưa có flow, chưa nghiệm thu trên cụm chung)
-- [x] **GĐ 3** — Iceberg JDBC catalog + pipeline raw → cleansed (`spark-jobs/batch_ingest.py` MERGE theo khóa, có test tích hợp; chưa chạy dữ liệu đầy đủ)
-- [ ] **GĐ 4** — Trino + dbt (có manifest, model và lệnh kiểm thử; chờ nghiệm thu trên cụm chung)
-- [ ] **GĐ 5** — Airflow + OpenMetadata + OpenSearch (có DAG demo gồm cả bảo trì Iceberg, chạy trên host; OpenMetadata mới có hướng dẫn, chưa có manifest)
-- [ ] **GĐ 6** — Đo hiệu năng + tự động hóa qua API (có `analytics/benchmark.sh`; bằng chứng ghi ở `analytics/ACCEPTANCE.md`, hiện đều là "Chờ chạy")
-- [ ] **GĐ 7** — Viết báo cáo + đóng gói
+- [x] **GĐ 2** — Kafka + Spark-on-Kubernetes + NiFi (luồng NiFi 7 processor dựng bằng `ingestion/nifi_flow.py`, chạy mỗi 10 phút; đã nghiệm thu trên cụm K3s)
+- [x] **GĐ 3** — Iceberg JDBC catalog + pipeline raw → cleansed (`spark-jobs/batch_ingest.py` MERGE theo khóa; đã chạy giá ngày đầy đủ 4,05 triệu dòng)
+- [x] **GĐ 4** — Trino + dbt (9 model, 24 test đạt trên cụm K3s)
+- [x] **GĐ 5** — Airflow + OpenMetadata (DAG 4 task chạy đạt; OpenMetadata chạy bằng Docker, nhận 27 bảng và lineage 11 cạnh; chưa có manifest K8s cho OpenMetadata)
+- [x] **GĐ 6** — Đo hiệu năng (`analytics/benchmark.sh`, đỉnh RAM/CPU theo pha trong `analytics/ACCEPTANCE.md`)
+- [ ] **GĐ 7** — Viết báo cáo + đóng gói (bàn giao đang hoàn thiện)
 
 ## 9. Ghi chú
 
@@ -167,6 +171,7 @@ Dữ liệu chứng khoán **không nằm trong repo** (quá lớn). Bản đầ
 | `stock_prices_daily.parquet` | Giá ngày thật của 1.519 mã HOSE/HNX/UPCoM, 2013-01-02 → 2026-10-20 | ~4,05 triệu dòng, 85 MB |
 | `dim_symbol.csv` | Danh sách mã: `symbol, company_name, exchange, listed_date, icb_code, sector` | 1.519 mã |
 | Nến 1 phút (**mô phỏng**) | Sinh lại bằng script, không có trong release | 30 triệu dòng |
+| Nến 1 phút (**thật**) | Lấy qua NiFi từ endpoint công khai không chính thức, 5 mã (xem `ingestion/README.md`) | vài nghìn nến |
 
 ### Tải về
 
@@ -211,6 +216,6 @@ make ingest-local      # cần Java 8/11/17 và pyspark 3.5.1; ghi bảng iceber
 ```
 
 Trên K8s: đưa `stock_prices_daily.parquet` vào bucket `raw-zone`, rồi `spark-submit` job
-với `--packages` Iceberg/hadoop-aws/postgresql (xem `Makefile`). Kết quả bản thử: 4.048.907 dòng thô → 2.649.633 dòng sau lọc `volume > 0`.
+với `--packages` Iceberg/hadoop-aws/postgresql (xem `Makefile`). Kết quả bản thử: 4.048.907 dòng thô → 2.649.309 dòng hợp lệ trên cụm K3s (số đo ở `analytics/ACCEPTANCE.md`).
 
 Chi tiết schema, nguồn dữ liệu và cách cào lại: [`etl/README.md`](etl/README.md).
