@@ -12,6 +12,7 @@ Chỉ dùng thư viện chuẩn.
   python3 ingestion/nifi_flow.py apply [--start]   tạo hoặc cập nhật, tùy chọn bật luôn
   python3 ingestion/nifi_flow.py start | stop      bật hoặc tắt cả nhóm
   python3 ingestion/nifi_flow.py status            xem trạng thái và số liệu từng processor
+  python3 ingestion/nifi_flow.py url               in đường dẫn mở NiFi sao cho thấy đủ cả luồng (tự phóng vừa khung)
 """
 import argparse
 import json
@@ -66,6 +67,7 @@ try {
 }
 """
 
+FUNNEL_POS = (700, 640)  # dưới publish-kafka, nằm trong vùng của luồng để mức phóng vừa khung đủ lớn
 LEGACY_NAMES = {"time-window": "time-window-5d"}  # tên cũ ở các luồng dựng bằng bản đầu
 STD = "org.apache.nifi.processors.standard."
 # (tên, loại, bundle, x, y, thuộc tính, quan hệ tự hủy, lịch)
@@ -73,21 +75,21 @@ SPEC = [
     ("symbols", STD + "GenerateFlowFile", "nifi-standard-nar", 0, 0,
      {"generate-ff-custom-text": "\n".join(SYMBOLS), "File Size": "0B"}, [],
      {"schedulingPeriod": PERIOD, "schedulingStrategy": "TIMER_DRIVEN"}),
-    ("one-symbol-per-flowfile", STD + "SplitText", "nifi-standard-nar", 600, 0,
+    ("one-symbol-per-flowfile", STD + "SplitText", "nifi-standard-nar", 560, 0,
      {"Line Split Count": "1", "Header Line Count": "0", "Remove Trailing Newlines": "true"},
      ["failure", "original"], None),
-    ("read-symbol", STD + "ExtractText", "nifi-standard-nar", 1200, 0,
+    ("read-symbol", STD + "ExtractText", "nifi-standard-nar", 1120, 0,
      {"symbol": r"(\w+)"}, ["unmatched"], None),
-    ("time-window", "org.apache.nifi.processors.attributes.UpdateAttribute", "nifi-update-attribute-nar", 1800, 0,
+    ("time-window", "org.apache.nifi.processors.attributes.UpdateAttribute", "nifi-update-attribute-nar", 1680, 0,
      {"to": "${now():toNumber():divide(1000)}",
       "from": "${now():toNumber():divide(1000):minus(%d)}" % WINDOW}, [], None),
-    ("vndirect-dchart-1m", STD + "InvokeHTTP", "nifi-standard-nar", 1800, 400,
+    ("vndirect-dchart-1m", STD + "InvokeHTTP", "nifi-standard-nar", 1680, 380,
      {"HTTP Method": "GET", "Remote URL": API + "?resolution=1&symbol=${symbol}&from=${from}&to=${to}",
       "Connection Timeout": "30 secs", "Read Timeout": "60 secs", "Useragent": USER_AGENT},
      ["Failure", "No Retry", "Original", "Retry"], None),
-    ("to-ndjson-bars", "org.apache.nifi.processors.script.ExecuteScript", "nifi-scripting-nar", 1200, 400,
+    ("to-ndjson-bars", "org.apache.nifi.processors.script.ExecuteScript", "nifi-scripting-nar", 1120, 380,
      {"Script Engine": "Groovy", "Script Body": GROOVY}, [], None),
-    ("publish-kafka", "org.apache.nifi.processors.kafka.pubsub.PublishKafka_2_6", "nifi-kafka-2-6-nar", 600, 400,
+    ("publish-kafka", "org.apache.nifi.processors.kafka.pubsub.PublishKafka_2_6", "nifi-kafka-2-6-nar", 560, 380,
      {"bootstrap.servers": BOOTSTRAP, "topic": TOPIC, "acks": "all", "kafka-key": "${symbol}",
       "message-demarcator": "\n", "use-transactions": "false"}, ["success"], None),
 ]
@@ -182,7 +184,7 @@ def apply(token, start):
         print("  ok", name)
     if not existing:
         funnel = json.loads(call("POST", f"/process-groups/{group}/funnels", {
-            "revision": {"version": 0}, "component": {"position": {"x": 0, "y": 420}}}, token))["id"]
+            "revision": {"version": 0}, "component": {"position": {"x": FUNNEL_POS[0], "y": FUNNEL_POS[1]}}}, token))["id"]
 
         def connect(src, dst, rel, dst_type="PROCESSOR"):
             call("POST", f"/process-groups/{group}/connections", {"revision": {"version": 0}, "component": {
@@ -196,7 +198,7 @@ def apply(token, start):
     if existing:  # luồng cũ: dời funnel về bố cục mới
         for f in json.loads(call("GET", f"/process-groups/{group}/funnels", token=token))["funnels"]:
             call("PUT", f"/funnels/{f['id']}", {"revision": f["revision"], "component": {
-                "id": f["id"], "position": {"x": 0, "y": 420}}}, token)
+                "id": f["id"], "position": {"x": FUNNEL_POS[0], "y": FUNNEL_POS[1]}}}, token)
     bad = [n for n, i in ids.items()
            if json.loads(call("GET", f"/processors/{i}", token=token))["component"]["validationStatus"] != "VALID"]
     if bad:
@@ -217,9 +219,19 @@ def status(token):
         print(f"{name:26} {p['component']['state']:8} in={s['flowFilesIn']} out={s['flowFilesOut']}")
 
 
+def view_url(token):
+    found = find_group(token)
+    if isinstance(found, tuple):
+        sys.exit(f"Chưa có nhóm {GROUP}. Chạy `apply` trước.")
+    ids = [p["id"] for p in processors(token, found).values()]
+    ids += [f["id"] for f in json.loads(call("GET", f"/process-groups/{found}/funnels", token=token))["funnels"]]
+    root = BASE.rsplit("/nifi-api", 1)[0]
+    return f"{root}/nifi/?processGroupId={found}&componentIds={','.join(ids)}"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["apply", "start", "stop", "status"])
+    parser.add_argument("command", choices=["apply", "start", "stop", "status", "url"])
     parser.add_argument("--start", action="store_true", help="bật luồng sau khi apply")
     args = parser.parse_args()
     token = login()
@@ -227,6 +239,8 @@ def main():
         apply(token, args.start)
     elif args.command == "status":
         status(token)
+    elif args.command == "url":
+        print(view_url(token))
     else:
         found = find_group(token)
         if isinstance(found, tuple):
