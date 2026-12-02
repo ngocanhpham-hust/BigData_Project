@@ -110,6 +110,8 @@ spec:
               cp -L /config/*.properties /config/jvm.config /etc/trino/
               mkdir -p /etc/trino/catalog
               cp -L /config/catalog/*.properties /etc/trino/catalog/
+              # Worker xử lý truy vấn nên cần heap lớn hơn coordinator (-Xmx sau cùng được dùng)
+              echo "-Xmx2G" >> /etc/trino/jvm.config
               cp /config/worker.properties /etc/trino/config.properties
               echo "node.id=${HOSTNAME}" >> /etc/trino/node.properties
               exec /usr/lib/trino/bin/run-trino
@@ -130,9 +132,9 @@ spec:
           resources:
             requests:
               cpu: 200m
-              memory: 1Gi
+              memory: 2Gi
             limits:
-              memory: 1536Mi
+              memory: 3Gi
           volumeMounts:
             - name: config
               mountPath: /config
