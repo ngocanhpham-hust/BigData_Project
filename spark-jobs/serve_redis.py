@@ -67,10 +67,20 @@ def main():
     agg = window_aggregate(parse_quotes(kafka), os.getenv("STREAM_WATERMARK", "10 minutes"),
                            os.getenv("SERVE_WINDOW", "15 minutes"))
 
+    fail_at = os.getenv("FAIL_ONCE_AT_BATCH")  # fault-injection for tests; unset in normal runs
+
     def sink(batch_df, batch_id):
         rows = batch_df.collect()  # small: one row per symbol and updated window
         write_batch(rows, host, port, prefix)
         print(f"[serve] batch={batch_id} windows={len(rows)}", flush=True)
+        if fail_at is not None and batch_id == int(fail_at):
+            r = Redis(host, port)
+            try:
+                first_time = r.command("SETNX", f"{prefix}:__failed_once__", "1") == "1"
+            finally:
+                r.close()
+            if first_time:  # crash after the write but before the batch is committed
+                raise RuntimeError(f"injected failure after batch {batch_id}")
 
     writer = (agg.writeStream.outputMode(mode).foreachBatch(sink)
               .option("checkpointLocation", checkpoint).queryName("redis-serving"))

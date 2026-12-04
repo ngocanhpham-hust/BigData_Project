@@ -1,6 +1,7 @@
 """Run the sample batch and curate results on the active Kubernetes context."""
 
 import os
+from datetime import timedelta
 from pathlib import Path
 
 import pendulum
@@ -15,6 +16,7 @@ with DAG(
     schedule=None,
     catchup=False,
     max_active_runs=1,
+    default_args={"retries": 2, "retry_delay": timedelta(seconds=30)},
     tags=["lakehouse"],
 ):
     def task(name, command):

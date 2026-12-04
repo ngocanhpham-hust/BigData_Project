@@ -9,8 +9,10 @@ metadata:
     app: lakehouse-spark
 spec:
   suspend: true
-  backoffLimit: 0
-  ttlSecondsAfterFinished: 86400
+  # Two retries: every job is idempotent (keyed MERGE, createOrReplace, checkpointed streams).
+  backoffLimit: 2
+  # Finished pods pin image layers on the node disk; keep them one hour only.
+  ttlSecondsAfterFinished: 3600
   template:
     metadata:
       labels:
