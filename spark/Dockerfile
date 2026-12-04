@@ -4,7 +4,8 @@ USER root
 COPY spark/fetch_jars.py /tmp/fetch_jars.py
 # Resolve at build time: driver/executor startup needs no Maven access.
 RUN python3 /tmp/fetch_jars.py /opt/spark/jars
-# MLlib needs numpy (ml_job.py)
+# MLlib needs numpy (ml_job.py); graph_job.py needs the GraphFrames Python API (jar is in fetch_jars.py)
+RUN pip3 install --no-cache-dir --no-deps graphframes-py==0.10.1 typing_extensions==4.12.2
 RUN apt-get update && apt-get install -y --no-install-recommends python3-numpy \
     && rm -rf /var/lib/apt/lists/*
 COPY --chown=185:185 spark-jobs/ /opt/spark/work-dir/jobs/

@@ -16,6 +16,9 @@ ARTIFACTS = [
     ("org.apache.spark", "spark-token-provider-kafka-0-10_2.12", "3.5.1"),
     ("org.apache.kafka", "kafka-clients", "3.4.1"),
     ("org.apache.commons", "commons-pool2", "2.11.1"),
+    ("io.graphframes", "graphframes-spark3_2.12", "0.10.1"),
+    ("io.graphframes", "graphframes-graphx-spark3_2.12", "0.10.1"),
+    ("com.github.zafarkhaja", "java-semver", "0.10.2"),
 ]
 
 
