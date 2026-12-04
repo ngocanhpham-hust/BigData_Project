@@ -6,8 +6,8 @@
 #   bash scripts/backup-lakehouse.sh restore-check   # restore the latest backup into scratch targets, compare, clean up
 #
 # What is backed up: the PostgreSQL databases metastore (Iceberg catalog) and airflow_meta,
-# the raw and curated zones, and the cleansed-zone warehouse without the synthetic benchmark
-# schemas and without streaming checkpoints. What the check proves: the SQL dump restores and
+# the raw and curated zones, and the cleansed-zone warehouse without the stock_benchmark_*
+# test schemas and without streaming checkpoints. What the check proves: the SQL dump restores and
 # the catalog tables have the same row counts as the live ones; the object copy restores to a
 # scratch bucket with the same object count and byte size. It does not rehearse a full
 # cut-over (Iceberg metadata holds absolute s3a:// paths, so the restored copy is not queried).

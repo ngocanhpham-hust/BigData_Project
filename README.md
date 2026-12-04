@@ -43,6 +43,8 @@ Nguồn ngoài (API chứng khoán / DB / file)
                      điều phối: [ Apache Airflow ]
 ```
 
+**Lớp phục vụ và giám sát:** Spark Structured Streaming ghi cửa sổ 15 phút vào Redis (bộ đệm NoSQL, Iceberg vẫn là nguồn chính); Grafana đọc Redis, Trino và Prometheus; Prometheus cùng node-exporter giám sát CPU, RAM và đĩa của từng node.
+
 **Lưu trữ:** MinIO (S3-compatible) theo mô hình **Medallion 3 vùng**:
 `raw-zone` (dữ liệu thô) → `cleansed-zone` (bảng Iceberg ACID) → `curated-zone` (bảng nghiệp vụ).
 
@@ -61,6 +63,10 @@ Nguồn ngoài (API chứng khoán / DB / file)
 | Apache Airflow | Lập lịch & điều phối | 2.10.5 |
 | OpenMetadata | Metadata catalog & lineage | 1.12.15 (Docker) |
 | dbt | Mô hình hóa dữ liệu (ELT) | dbt-core 1.9.8, dbt-trino 1.9.3 |
+| Redis | Kho NoSQL phục vụ nến mới nhất | 7.2 |
+| Grafana | Dashboard đọc Redis, Trino và Prometheus | 11.2.0 |
+| Prometheus, node-exporter | Giám sát CPU, RAM, đĩa; cảnh báo | 2.53.2, 1.8.2 |
+| GraphFrames | Xử lý đồ thị trên Spark | 0.10.1 |
 
 **Đã cắt để vừa RAM:** Superset, CKAN. OpenMetadata (kèm OpenSearch) chạy bằng Docker trên máy riêng, theo đợt.
 
@@ -84,11 +90,11 @@ Cổng map ra host: MinIO console `30090`, MinIO API `30000`, PostgreSQL `30432`
 │   ├── 10-minio.yaml
 │   ├── 11-minio-buckets-job.yaml
 │   └── 20-postgres.yaml
-├── scripts/             # create-cluster.sh, k3s-image-sync.sh, open-ui.sh, spark-k8s.sh
+├── scripts/             # create-cluster.sh, k3s-image-sync.sh, open-ui.sh, spark-k8s.sh, backup-lakehouse.sh
 ├── ingestion/           # Kafka, NiFi (manifest + nifi_flow.py dựng luồng qua REST API)
-├── analytics/           # Trino, dbt, benchmark, nến phút thật, nghiệm thu, catalog
+├── analytics/           # Trino, dbt, chạy toàn bộ dữ liệu, nến phút thật, nghiệm thu, catalog
 ├── airflow/             # DAG lakehouse_batch_sample
-├── deploy/k3s/          # manifest và script dựng cụm K3s ba VM
+├── deploy/k3s/          # manifest và script dựng cụm K3s ba VM (serving/: Redis, Grafana; monitoring/: Prometheus)
 ├── spark-jobs/          # job Spark batch & streaming ghi Iceberg
 ├── dbt/                 # dbt project: staging → marts
 ├── etl/                 # script lấy dữ liệu API chứng khoán
@@ -111,7 +117,7 @@ brew install k3d kubectl
 ## 6. Bắt đầu
 
 **Cụm K3s (ba VM trên hai Mac):** dùng [quy trình K3s](deploy/k3s/README.md), rồi chạy
-[benchmark và kiểm thử](analytics/README.md). Quy trình này có ConfigMap Spark
+[chạy toàn bộ dữ liệu và kiểm thử](analytics/README.md). Quy trình này có ConfigMap Spark
 riêng, phân vai hai worker và lịch bật dịch vụ phù hợp với dung lượng từng máy.
 
 **Thử nghiệm k3d trên một máy** dùng các lệnh dưới đây.
@@ -135,9 +141,9 @@ Chi tiết: [`k8s/README.md`](k8s/README.md)
 
 ## 7. Ngân sách RAM & chiến lược chạy theo đợt
 
-Trên cụm K3s, lệnh benchmark chạy Spark ở đợt batch/streaming và bật Trino
+Trên cụm K3s, các lệnh chạy dữ liệu đầy đủ chạy Spark ở đợt batch/streaming và bật Trino
 ở đợt truy vấn. Lịch chạy, bộ nhớ VM và cách bố trí ổ đĩa được ghi trong
-[hướng dẫn K3s](deploy/k3s/README.md) và [quy trình benchmark](analytics/README.md).
+[hướng dẫn K3s](deploy/k3s/README.md) và [quy trình chạy dữ liệu đầy đủ](analytics/README.md).
 
 Khi thử bằng k3d một máy, kiểm tra tên tài nguyên qua `make k8s-status` và
 chỉ bật các dịch vụ cần cho đợt chạy hiện tại. OpenMetadata có thể chạy
@@ -151,7 +157,8 @@ chỉ bật các dịch vụ cần cho đợt chạy hiện tại. OpenMetadata 
 - [x] **GĐ 3** — Iceberg JDBC catalog + pipeline raw → cleansed (`spark-jobs/batch_ingest.py` MERGE theo khóa; đã chạy giá ngày đầy đủ 4,05 triệu dòng)
 - [x] **GĐ 4** — Trino + dbt (9 model, 24 test đạt trên cụm K3s)
 - [x] **GĐ 5** — Airflow + OpenMetadata (DAG 4 task chạy đạt; OpenMetadata chạy bằng Docker, nhận 27 bảng và lineage 11 cạnh; chưa có manifest K8s cho OpenMetadata)
-- [x] **GĐ 6** — Đo hiệu năng (`analytics/benchmark.sh`, đỉnh RAM/CPU theo pha trong `analytics/ACCEPTANCE.md`)
+- [x] **GĐ 6** — Đo hiệu năng theo pha (đỉnh RAM/CPU trong `analytics/ACCEPTANCE.md`)
+- [x] **Mở rộng** — Spark nâng cao (window, join, pivot, UDF, bucketing), MLlib, GraphFrames, chuỗi thời gian, Redis, Grafana, Prometheus, thử chịu lỗi và sao lưu (xem `analytics/ACCEPTANCE.md`)
 - [ ] **GĐ 7** — Viết báo cáo + đóng gói (bàn giao đang hoàn thiện)
 
 ## 9. Ghi chú
@@ -170,7 +177,6 @@ Dữ liệu chứng khoán **không nằm trong repo** (quá lớn). Bản đầ
 |---|---|---|
 | `stock_prices_daily.parquet` | Giá ngày thật của 1.519 mã HOSE/HNX/UPCoM, 2013-01-02 → 2026-10-20 | ~4,05 triệu dòng, 85 MB |
 | `dim_symbol.csv` | Danh sách mã: `symbol, company_name, exchange, listed_date, icb_code, sector` | 1.519 mã |
-| Nến 1 phút (**mô phỏng**) | Sinh lại bằng script, không có trong release | 30 triệu dòng |
 | Nến 1 phút (**thật**) | Lấy qua NiFi từ endpoint công khai không chính thức, 5 mã (xem `ingestion/README.md`) | vài nghìn nến |
 
 ### Tải về
@@ -182,16 +188,6 @@ gh release download data-v1 --repo ngocanhpham-hust/BigData_Project --dir data/r
 
 Không có `gh` thì tải tay 2 file trên trang release rồi bỏ vào `data/raw/`. Thư mục này nằm trong `.gitignore`, không bị commit.
 Muốn test nhanh khi chưa tải: dùng file mẫu ~100 dòng trong `data/sample/`.
-
-### Sinh dữ liệu 1 phút mô phỏng (để đo hiệu năng)
-
-```bash
-python3 -m venv .venv && .venv/bin/pip install pandas pyarrow requests numpy
-.venv/bin/python etl/generate_synthetic.py                         # 30 triệu dòng, ~1 phút
-.venv/bin/python etl/generate_synthetic.py --target-rows 5000000   # bản nhỏ hơn
-```
-
-Kết quả nằm ở `data/raw/synthetic/`. **Đây là dữ liệu mô phỏng** (bung từ giá ngày thật, tổng khớp đúng từng ngày), chỉ dùng đo tải, không dùng cho phân tích. Báo cáo phải ghi rõ điều này.
 
 ### Dùng dữ liệu
 
