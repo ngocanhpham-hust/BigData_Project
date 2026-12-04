@@ -24,6 +24,9 @@ Nguồn và tính chất dữ liệu, tách bạch:
 | Giá ngày đầy đủ | 4.048.907 dòng đầu vào, 2.649.309 dòng hợp lệ, 1.399.598 dòng bị lọc hoặc trùng. Trino đếm 2.649.309 dòng ở bảng nguồn và cả `fact_stock_price`. Batch 52–59 s, verify 20 s | Đạt |
 | Nến phút đầy đủ (tổng hợp) | 30.000.000 dòng ở Kafka (khoảng 11 phút để phát), `quotes_raw` 30.000.000, `stock_quotes_minute` 30.000.000. Lần chạy đầu: stream 1.340 s, chạy lại cùng checkpoint 12 s và số dòng không đổi. Lần chạy đo tài nguyên: stream 1.542 s, verify đúng namespace đạt | Đạt |
 | Bảo trì Iceberg | `quotes_raw` gộp 300 file thành 3 file (1,15 GB), vẫn 30.000.000 dòng; `stock_prices_daily` 2.649.309 dòng; `stock_quotes_minute` 30.000.000 dòng. `expire_snapshots` xóa 0 file vì mọi snapshot đều mới hơn 7 ngày. Tổng 299 s | Đạt |
+| Spark phân tích nâng cao | `analytics_job.py` chạy một lần: 43 s, 682.006 dòng `spark_price_signals` (từ 2024-01-01), 34 dòng `spark_exchange_monthly`. Kế hoạch có BroadcastHashJoin và SortMergeJoin, bộ lọc ngày được đẩy xuống Iceberg, Trino đọc được cả hai bảng | Đạt |
+| NoSQL (Redis) | `serve_redis.py` (update mode, watermark) chạy một lần: 33 s, 255 cửa sổ ở micro-batch đầu, Redis có 5 mã, 11 khóa, khoảng 1 MB. Giờ trong Redis là UTC | Đạt |
+| Dashboard Grafana | Grafana 11.2.0 với plugin Redis và Trino; hai datasource báo OK, dashboard `lakehouse-serving` nạp được, cả 4 panel trả dữ liệu qua API (Redis 2 panel, Trino 57 và 24 dòng). Đã chụp ảnh dashboard (`lakehouse-screenshots/14-grafana-serving-dashboard.png`) | Đạt |
 | Tài nguyên | Đỉnh RAM/CPU theo pha (xem bảng dưới), đo bằng `kubectl top` mỗi 3–5 giây | Đạt |
 
 ## Đỉnh tài nguyên theo pha
