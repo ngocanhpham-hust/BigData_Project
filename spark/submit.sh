@@ -6,7 +6,9 @@ case "${1:-}" in
   stream) job=streaming_ingest.py ;;
   verify) job=verify_tables.py ;;
   maintenance) job=maintenance.py ;;
-  *) echo 'Usage: submit.sh sample|batch|stream|verify|maintenance' >&2; exit 2 ;;
+  analytics) job=analytics_job.py ;;
+  serve) job=serve_redis.py ;;
+  *) echo 'Usage: submit.sh sample|batch|stream|verify|maintenance|analytics|serve' >&2; exit 2 ;;
 esac
 exec /opt/spark/bin/spark-submit \
   --master k8s://https://kubernetes.default.svc:443 \

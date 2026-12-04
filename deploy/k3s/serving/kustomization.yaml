@@ -1,0 +1,8 @@
+# Optional serving layer. Apply after the base stack and Trino are up:
+#   kubectl kustomize deploy/k3s/serving | kubectl apply -f -
+# Remove with: kubectl kustomize deploy/k3s/serving | kubectl delete -f -
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - redis.yaml
+  - grafana.yaml
