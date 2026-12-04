@@ -1,11 +1,11 @@
 # Data LakeHouse — Phân tích dữ liệu chứng khoán
 
 Hệ thống **Data LakeHouse** phục vụ phân tích dữ liệu chứng khoán, triển khai trên
-**Kubernetes**. Hai cách dựng: cụm k3d 3 node trên một máy 16GB RAM (thử nghiệm nhanh, mục 5–6) hoặc K3s trên ba Mac (cụm chính để nghiệm thu và benchmark, xem `deploy/k3s`).
+**Kubernetes**. Hai cách dựng: cụm k3d 3 node trên một máy 16GB RAM (thử nghiệm nhanh, mục 5–6) hoặc K3s với ba VM trên hai Mac (cụm chính để nghiệm thu và benchmark, xem `deploy/k3s`).
 
 ## Triển khai và nghiệm thu
 
-1. [Hạ tầng K3s trên ba Mac](deploy/k3s/README.md)
+1. [Hạ tầng K3s: ba VM trên hai Mac](deploy/k3s/README.md)
 2. [Kafka và NiFi](ingestion/README.md)
 3. [Spark, Trino, dbt và Airflow](analytics/README.md)
 4. [OpenMetadata và lineage](analytics/METADATA.md)
@@ -110,7 +110,7 @@ brew install k3d kubectl
 
 ## 6. Bắt đầu
 
-**Cụm ba Mac:** dùng [quy trình K3s](deploy/k3s/README.md), rồi chạy
+**Cụm K3s (ba VM trên hai Mac):** dùng [quy trình K3s](deploy/k3s/README.md), rồi chạy
 [benchmark và kiểm thử](analytics/README.md). Quy trình này có ConfigMap Spark
 riêng, phân vai hai worker và lịch bật dịch vụ phù hợp với dung lượng từng máy.
 
@@ -135,7 +135,7 @@ Chi tiết: [`k8s/README.md`](k8s/README.md)
 
 ## 7. Ngân sách RAM & chiến lược chạy theo đợt
 
-Trên cụm ba Mac, lệnh benchmark chạy Spark ở đợt batch/streaming và bật Trino
+Trên cụm K3s, lệnh benchmark chạy Spark ở đợt batch/streaming và bật Trino
 ở đợt truy vấn. Lịch chạy, bộ nhớ VM và cách bố trí ổ đĩa được ghi trong
 [hướng dẫn K3s](deploy/k3s/README.md) và [quy trình benchmark](analytics/README.md).
 

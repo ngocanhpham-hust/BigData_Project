@@ -56,11 +56,11 @@ Mở Airflow tại localhost:8080 và trigger DAG `lakehouse_batch_sample`.
 DAG chạy thủ công để nhóm kiểm tra từng bước. Tạm dừng các lần chạy thủ công
 khác ghi chung bảng và checkpoint trong lúc DAG hoạt động.
 
-## 4. Benchmark toàn bộ dữ liệu trên ba Mac
+## 4. Benchmark toàn bộ dữ liệu trên cụm K3s
 
 Nạp giá ngày vào `s3://raw-zone/stock_prices_daily.parquet` qua MinIO port-forward
-và chuẩn bị `data/raw/dim_symbol.csv`. Đặt Parquet 30 triệu nến ở MacBook Pro
-hoặc ở máy gọi lệnh publish. Hai file đã đo chiếm khoảng 258 MiB; broker sẽ ghi
+và chuẩn bị `data/raw/dim_symbol.csv`. Đặt Parquet 30 triệu nến trên máy
+gọi lệnh publish. Hai file đã đo chiếm khoảng 258 MiB; broker sẽ ghi
 dữ liệu JSON và Iceberg ghi thêm raw, minute, snapshots, checkpoint và marts.
 Dùng đúng context K3s và chạy lần lượt:
 

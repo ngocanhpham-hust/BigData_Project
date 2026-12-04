@@ -10,7 +10,7 @@ toàn bộ dữ liệu thuộc các mốc sau, hiện chưa đánh dấu hoàn t
 
 ## Chọn cách triển khai
 
-- **K3s trên ba Mac:** dùng [hướng dẫn hạ tầng](../deploy/k3s/README.md).
+- **K3s (ba VM trên hai Mac):** dùng [hướng dẫn hạ tầng](../deploy/k3s/README.md).
   Job Spark chạy trực tiếp cần `SPARK_DRIVER_NODE_ROLE=storage` để chọn
   ConfigMap `spark-config-k3s`. Các lệnh benchmark đã có thiết lập này.
 - **k3d trên một máy:** dùng các bước build, import, apply bên dưới.
