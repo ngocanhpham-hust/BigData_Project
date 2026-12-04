@@ -4,6 +4,9 @@ USER root
 COPY spark/fetch_jars.py /tmp/fetch_jars.py
 # Resolve at build time: driver/executor startup needs no Maven access.
 RUN python3 /tmp/fetch_jars.py /opt/spark/jars
+# MLlib needs numpy (ml_job.py)
+RUN apt-get update && apt-get install -y --no-install-recommends python3-numpy \
+    && rm -rf /var/lib/apt/lists/*
 COPY --chown=185:185 spark-jobs/ /opt/spark/work-dir/jobs/
 COPY --chown=185:185 data/sample/ /opt/spark/work-dir/data/sample/
 COPY --chown=185:185 tests/spark/ /opt/spark/work-dir/tests/

@@ -4,9 +4,9 @@ Structured Streaming reads the Kafka topic, validates bars, keeps 15-minute
 tumbling-window aggregates per symbol under a watermark, and pushes each
 updated window to Redis in `update` output mode through foreachBatch:
 
-  HSET quote:latest:<SYMBOL>  ts, close, volume          (last bar seen)
-  HSET quote:win15:<SYMBOL>   window_start, avg_close, high, low, volume, bars
-  SADD quote:symbols <SYMBOL>
+  HSET <prefix>:latest:<SYMBOL>  ts, close, volume          (last bar seen)
+  HSET <prefix>:win15:<SYMBOL>   window_start, avg_close, high, low, volume, bars
+  SADD <prefix>:symbols <SYMBOL>   (prefix: REDIS_PREFIX, default quote)
 
 Redis is a serving cache for the newest bars; Iceberg stays the system of
 record, so losing Redis loses no data.
@@ -29,19 +29,22 @@ def window_aggregate(bars, watermark, window):
                  F.max("ts").alias("last_ts")))
 
 
-def write_batch(rows, host, port):
+def write_batch(rows, host, port, prefix="quote"):
     """Runs on the driver; the update batch holds only changed windows."""
     r = Redis(host, port)
     try:
         for row in rows:
             sym = row["symbol"]
-            r.command("SADD", "quote:symbols", sym)
-            r.command("HSET", f"quote:win15:{sym}", "window_start", str(row["w"]["start"]),
-                      "avg_close", f"{row['avg_close']:.4f}", "high", row["high"], "low", row["low"],
-                      "volume", row["volume"] or 0, "bars", row["bars"])
-            latest = r.command("HGET", f"quote:latest:{sym}", "ts")
+            r.command("SADD", f"{prefix}:symbols", sym)
+            # The key holds the newest window only: an update to an older window must not win.
+            stored = r.command("HGET", f"{prefix}:win15:{sym}", "window_start")
+            if stored is None or str(row["w"]["start"]) >= stored:
+                r.command("HSET", f"{prefix}:win15:{sym}", "window_start", str(row["w"]["start"]),
+                          "avg_close", f"{row['avg_close']:.4f}", "high", row["high"], "low", row["low"],
+                          "volume", row["volume"] or 0, "bars", row["bars"])
+            latest = r.command("HGET", f"{prefix}:latest:{sym}", "ts")
             if latest is None or str(row["last_ts"]) >= latest:
-                r.command("HSET", f"quote:latest:{sym}", "ts", str(row["last_ts"]),
+                r.command("HSET", f"{prefix}:latest:{sym}", "ts", str(row["last_ts"]),
                           "close", row["last_close"], "volume", row["volume"] or 0)
     finally:
         r.close()
@@ -50,6 +53,8 @@ def write_batch(rows, host, port):
 def main():
     spark = build_spark("lakehouse-serve-redis")
     host, port = os.getenv("REDIS_HOST", "redis-service"), int(os.getenv("REDIS_PORT", "6379"))
+    prefix = os.getenv("REDIS_PREFIX", "quote")
+    mode = os.getenv("SERVE_OUTPUT_MODE", "update")  # update or complete
     checkpoint = os.getenv("CHECKPOINT", "s3a://cleansed-zone/checkpoints/redis_serving_v1")
     kafka = (spark.readStream.format("kafka")
              .option("kafka.bootstrap.servers", os.getenv("KAFKA_BOOTSTRAP", "kafka-service:9092"))
@@ -64,10 +69,10 @@ def main():
 
     def sink(batch_df, batch_id):
         rows = batch_df.collect()  # small: one row per symbol and updated window
-        write_batch(rows, host, port)
+        write_batch(rows, host, port, prefix)
         print(f"[serve] batch={batch_id} windows={len(rows)}", flush=True)
 
-    writer = (agg.writeStream.outputMode("update").foreachBatch(sink)
+    writer = (agg.writeStream.outputMode(mode).foreachBatch(sink)
               .option("checkpointLocation", checkpoint).queryName("redis-serving"))
     writer = (writer.trigger(availableNow=True) if os.getenv("STREAM_AVAILABLE_NOW") == "1"
               else writer.trigger(processingTime=os.getenv("STREAM_TRIGGER", "60 seconds")))

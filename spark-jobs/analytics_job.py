@@ -18,6 +18,7 @@ Techniques shown (and the plan evidence printed to the log):
 """
 import json
 import os
+import time
 
 from pyspark.sql import Window, functions as F, types as T
 
@@ -49,12 +50,13 @@ def read_dim(spark, path):
     return dim.dropDuplicates(["symbol"])
 
 
-def build_signals(prices, dim, since):
+def build_signals(prices, dim, since, use_broadcast=True, cache_shared=False):
     """prices: clean daily rows; dim: symbol -> sector. Returns (signals, plan_checks)."""
     # Partition pruning: the table is partitioned by years(trade_date).
     recent = prices.filter(F.col("trade_date") >= F.lit(since).cast("date"))
     # Broadcast join: tiny dimension, large fact.
-    joined = recent.join(F.broadcast(dim), "symbol", "left").withColumn(
+    small = F.broadcast(dim) if use_broadcast else dim
+    joined = recent.join(small, "symbol", "left").withColumn(
         "sector", F.coalesce("sector", F.lit("Unknown")))
 
     by_symbol = Window.partitionBy("symbol").orderBy("trade_date")
@@ -68,6 +70,9 @@ def build_signals(prices, dim, since):
                                    F.col("adj_close") / F.col("prev_close") - 1))
                 .withColumn("sector_volume_rank", F.rank().over(by_sector_day)))
 
+    if cache_shared:
+        # `enriched` feeds both the sector aggregate and the join back: compute it once.
+        enriched = enriched.persist()
     # Sort-merge join: per sector-day aggregate joined back, merge hint forced.
     sector_day = (enriched.groupBy("sector", "trade_date")
                   .agg(F.avg("daily_return").alias("sector_avg_return"),
@@ -97,12 +102,25 @@ def main():
     spark = build_spark("lakehouse-analytics")
     since = os.getenv("ANALYTICS_SINCE", "2024-01-01")
     dim_path = os.getenv("DIM_SYMBOL_PATH", "s3a://raw-zone/dim_symbol.csv")
+    # VARIANT=baseline switches off the broadcast hint, the automatic broadcast and the
+    # cache; VARIANT=tuned adds a smaller Iceberg split size (more scan tasks) and caches
+    # the intermediate result that two branches share. Default: optimized.
+    variant = os.getenv("VARIANT", "optimized")
+    optimized = variant != "baseline"
+    tuned = variant == "tuned"
+    if not optimized:
+        spark.conf.set("spark.sql.autoBroadcastJoinThreshold", "-1")
+    started = time.perf_counter()
     try:
-        prices = spark.table(DAILY_TABLE)
+        reader = spark.read
+        if tuned:
+            reader = reader.option("split-size", str(int(os.getenv("SPLIT_SIZE_MB", "16")) * 1024 * 1024))
+        prices = reader.table(DAILY_TABLE)
         dim = read_dim(spark, dim_path)
-        signals = build_signals(prices, dim, since)
+        signals = build_signals(prices, dim, since, use_broadcast=optimized, cache_shared=tuned)
         plan = plan_text(spark, signals)  # before persist, so the joins are visible
-        signals = signals.persist()
+        if optimized:
+            signals = signals.persist()
         try:
             checks = {"broadcast_join": "BroadcastHashJoin" in plan,
                       "sort_merge_join": "SortMergeJoin" in plan,
@@ -114,12 +132,14 @@ def main():
             pivot = build_pivot(prices.filter(F.col("trade_date") >= F.lit(since).cast("date")))
             (pivot.writeTo(PIVOT_TABLE).using("iceberg")
              .tableProperty("format-version", "2").createOrReplace())
-            result = {"since": since, "signal_rows": rows,
+            result = {"variant": variant, "seconds": round(time.perf_counter() - started, 1),
+                      "since": since, "signal_rows": rows,
                       "signals_table": SIGNALS_TABLE, "pivot_rows": spark.table(PIVOT_TABLE).count(),
                       "pivot_table": PIVOT_TABLE, "plan_checks": checks}
             print("[analytics] " + json.dumps(result), flush=True)
         finally:
             signals.unpersist()
+            spark.catalog.clearCache()
     finally:
         spark.stop()
 
