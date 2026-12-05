@@ -43,6 +43,7 @@ python3 -m venv .venv && .venv/bin/pip install pandas pyarrow requests numpy
 .venv/bin/python etl/fetch_stock_data.py                # cào giá ngày (~15–30 phút, có cache, chạy lại tiếp tục được)
 .venv/bin/python etl/fetch_stock_data.py --symbols VNM,FPT   # thử vài mã
 .venv/bin/python etl/make_sample.py                     # tạo lại file mẫu data/sample/
+.venv/bin/python etl/analyze_rejects.py               # chia dòng bị loại theo lý do (lặp lại luật làm sạch của Spark)
 ```
 
 ## Nguồn và lưu ý
