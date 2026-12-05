@@ -56,39 +56,30 @@ Mở Airflow tại localhost:8080 và trigger DAG `lakehouse_batch_sample`.
 DAG chạy thủ công để nhóm kiểm tra từng bước. Tạm dừng các lần chạy thủ công
 khác ghi chung bảng và checkpoint trong lúc DAG hoạt động.
 
-## 4. Benchmark toàn bộ dữ liệu trên ba Mac
+## 4. Chạy toàn bộ dữ liệu giá ngày trên cụm K3s
 
 Nạp giá ngày vào `s3://raw-zone/stock_prices_daily.parquet` qua MinIO port-forward
-và chuẩn bị `data/raw/dim_symbol.csv`. Đặt Parquet 30 triệu nến ở MacBook Pro
-hoặc ở máy gọi lệnh publish. Hai file đã đo chiếm khoảng 258 MiB; broker sẽ ghi
-dữ liệu JSON và Iceberg ghi thêm raw, minute, snapshots, checkpoint và marts.
-Dùng đúng context K3s và chạy lần lượt:
+và chuẩn bị `data/raw/dim_symbol.csv`. Dùng đúng context K3s và chạy lần lượt:
 
 ```bash
 bash analytics/benchmark.sh batch
-bash analytics/benchmark.sh publish full01 data/raw/synthetic/minute_bars_2026.parquet
-bash analytics/benchmark.sh stream full01
 bash analytics/benchmark.sh dbt
 ```
 
-Benchmark giữ đủ 30 triệu message trong một topic riêng có một partition;
-replay được sắp theo ngày và timestamp, phát theo lô và nén LZ4. Stream
-giới hạn Kafka ở 100.000 offset mỗi micro-batch, giới hạn lượt đọc raw Iceberg
-và chạy state store RocksDB có giới hạn RAM. Dùng tên run mới khi phát lại;
-khi chỉ cần chạy lại Spark, dùng lại cùng run để giữ checkpoint và bảng.
-Lệnh kiểm tra yêu cầu chính xác 30 triệu dòng ở Kafka, raw và minute.
-Namespace của lần chạy mẫu trên là `iceberg.stock_benchmark_full01`.
+Nến phút thật lấy qua NiFi (xem `ingestion/README.md`) và nạp vào Iceberg bằng
+`bash analytics/pipeline.sh stream`. Các job mở rộng chạy bằng
+`bash analytics/pipeline.sh analytics|agg|ml|ts|graph|serve`; Redis và Grafana nằm ở
+`deploy/k3s/serving`, Prometheus ở `deploy/k3s/monitoring`, sao lưu và kiểm tra khôi phục
+bằng `bash scripts/backup-lakehouse.sh backup|restore-check`.
 
-Chỉ giữ một benchmark lớn trên cụm khi đĩa còn sát. Giữ topic cho đến khi
-kiểm tra xong; retention không tự hết hạn trên topic benchmark. Theo dõi
-`df -h` trên host và guest, cùng `kubectl -n lakehouse get pods -o wide`.
-Batch và stream tự tạm dừng Trino/NiFi để dành RAM; dbt bật lại Trino trên
-worker storage. Airflow và OpenMetadata có thể demo sau khi hoàn tất benchmark.
+Theo dõi `df -h` trong VM và `kubectl -n lakehouse get pods -o wide`. Batch tự
+tạm dừng Trino/NiFi để dành RAM; dbt bật lại Trino trên worker storage. Airflow
+và OpenMetadata có thể demo sau khi hoàn tất.
 
-Chạy các lệnh benchmark trên môi trường bàn giao với dữ liệu giá ngày đầy đủ.
 Ghi vào báo cáo số input/accepted/table rows từ Spark, elapsed_seconds từng
 Job, thời gian và kết quả dbt test, số node Trino, CPU/RAM theo node và phiên bản
-từng thành phần. Ghi chú giá ngày là dữ liệu thật và nến phút là mô phỏng.
+từng thành phần. Giá ngày và nến phút đều là dữ liệu thật (nến phút lấy qua NiFi từ
+endpoint công khai không chính thức).
 Xem [hướng dẫn catalog](METADATA.md) để ingest metadata từ Trino vào một
 instance OpenMetadata. Các bảng và lineage dbt có thể xem qua `dbt docs`
 khi dùng cấu hình dbt chuẩn của repo với seed tương ứng.

@@ -23,7 +23,7 @@ vẫn là các việc tiếp theo, chưa được nghiệm thu trong bản nộp
 Kafka fixture và Dockerfile MinIO nằm trong `tests/spark/` chỉ phục vụ kiểm thử
 Spark độc lập. Chúng không thay thế phần triển khai Kafka/NiFi của NAP hoặc hạ
 tầng chung. Nhánh này không thay đổi Trino/dbt, Airflow/OpenMetadata, README
-hay Makefile chung và không bao gồm kết quả benchmark 30 triệu dòng.
+hay Makefile chung và không bao gồm kết quả chạy toàn bộ dữ liệu.
 
 ## 1. Tiến độ chung theo repository mới nhất
 
@@ -33,7 +33,7 @@ Không dùng các checkbox cũ để suy ra rằng dịch vụ đã chạy.
 | Phần việc | Bằng chứng trong main | Đánh giá |
 | --- | --- | --- |
 | Hạ tầng nền | k3d, manifest MinIO/PostgreSQL, bucket initialization | Có code; triển khai lại cần giải quyết image MinIO cũ |
-| Dữ liệu | Crawler, dữ liệu mẫu, generator, Release `data-v1` | Đã có dữ liệu và script; 30 triệu nến là synthetic |
+| Dữ liệu | Crawler, dữ liệu mẫu, generator, Release `data-v1` | Đã có dữ liệu và script |
 | Kafka/NiFi của NAP | Chưa có manifest 30/50 trên main | Còn phụ thuộc, chưa xác nhận service của nhóm |
 | Spark/Iceberg của TLINH | Batch local và streaming skeleton | Đã được hoàn thiện trong nhánh này, xem kết quả bên dưới |
 | Replay của TD | `etl/replay_to_kafka.py` đã merge | Có code tạo message đúng schema, không còn là việc chưa viết |
@@ -59,7 +59,7 @@ Theo bảng phân công, Linh sở hữu **Spark + Iceberg, GĐ 2–3**:
 - [x] SELECT/count/snapshots từ JDBC catalog trong một Spark job khác.
 - [x] Test thực tế trên cluster k3d riêng, driver và executor là các pod khác nhau.
 - [ ] Tích hợp vào cluster của cả nhóm và Kafka/NiFi do NAP cung cấp.
-- [ ] Chạy dataset đầy đủ và benchmark 30 triệu dòng cùng Anh Đạt.
+- [ ] Chạy dataset đầy đủ cùng Anh Đạt.
 
 Tiêu chí “spark-submit chạy trên K8s và SELECT ra dữ liệu” đã được kiểm chứng với sample.
 Việc này không đồng nghĩa toàn bộ stack của nhóm đã hoàn tất hoặc đã benchmark tải lớn.

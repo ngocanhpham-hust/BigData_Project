@@ -18,7 +18,7 @@ offset đầu/cuối để kiểm tra số message còn giữ trong topic.
 Key là `symbol`; value gồm `symbol, ts, open, high, low, close, volume, source`.
 Thời gian không kèm offset được Spark đọc theo Asia/Ho_Chi_Minh.
 
-Khi chạy dữ liệu lịch sử đầy đủ, dùng topic benchmark mới với
+Khi nạp nhiều dữ liệu lịch sử vào một topic riêng, dùng
 `KAFKA_PARTITIONS=1` để giữ thứ tự thời gian ngay cả khi Spark đọc theo
 micro-batch. Các luồng demo thông thường dùng topic ba partition.
 Xem `analytics/README.md` sau khi ghép gói analytics.

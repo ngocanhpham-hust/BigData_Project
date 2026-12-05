@@ -1,0 +1,307 @@
+# Dashboard for the serving layer: Redis (newest bars) and Trino (curated tables).
+# The admin password below is a DEMO value, like the other manifests in this repo.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: grafana-admin
+  namespace: lakehouse
+type: Opaque
+stringData:
+  GF_SECURITY_ADMIN_USER: admin
+  GF_SECURITY_ADMIN_PASSWORD: grafana123
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-provisioning
+  namespace: lakehouse
+data:
+  datasources.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Redis
+        uid: redis
+        type: redis-datasource
+        access: proxy
+        url: redis-service:6379
+        jsonData: {client: standalone}
+      - name: Trino
+        uid: trino
+        type: trino-datasource
+        access: proxy
+        url: http://trino-coordinator:8080
+        jsonData: {user: grafana, catalog: iceberg, schema: stock}
+      - name: Prometheus
+        uid: prom
+        type: prometheus
+        access: proxy
+        url: http://prometheus-service:9090
+  dashboards.yaml: |
+    apiVersion: 1
+    providers:
+      - name: lakehouse
+        type: file
+        options: {path: /var/lib/grafana/dashboards}
+  monitoring.json: |
+    {
+      "uid": "lakehouse-monitoring",
+      "title": "Lakehouse monitoring",
+      "schemaVersion": 39,
+      "time": {
+        "from": "now-1h",
+        "to": "now"
+      },
+      "refresh": "30s",
+      "panels": [
+        {
+          "id": 1,
+          "type": "timeseries",
+          "title": "Node root disk used (%), alert at 80",
+          "gridPos": {
+            "x": 0,
+            "y": 0,
+            "w": 12,
+            "h": 8
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prom"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "min": 0,
+              "max": 100,
+              "custom": {
+                "thresholdsStyle": {
+                  "mode": "line"
+                }
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 80
+                  }
+                ]
+              }
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "100 * (1 - node_filesystem_avail_bytes{mountpoint=\"/\",fstype!=\"tmpfs\"} / node_filesystem_size_bytes{mountpoint=\"/\",fstype!=\"tmpfs\"})",
+              "legendFormat": "{{node}}"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "type": "timeseries",
+          "title": "Node memory used (%), alert at 90",
+          "gridPos": {
+            "x": 12,
+            "y": 0,
+            "w": 12,
+            "h": 8
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prom"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "min": 0,
+              "max": 100,
+              "custom": {
+                "thresholdsStyle": {
+                  "mode": "line"
+                }
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 90
+                  }
+                ]
+              }
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)",
+              "legendFormat": "{{node}}"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "type": "timeseries",
+          "title": "Pod memory (working set)",
+          "gridPos": {
+            "x": 0,
+            "y": 8,
+            "w": 12,
+            "h": 8
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prom"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "min": 0
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "topk(8, sum by (pod) (container_memory_working_set_bytes{namespace=\"lakehouse\",container!=\"\"}))",
+              "legendFormat": "{{pod}}"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "type": "timeseries",
+          "title": "Pod CPU (cores)",
+          "gridPos": {
+            "x": 12,
+            "y": 8,
+            "w": 12,
+            "h": 8
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prom"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "topk(8, sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"lakehouse\",container!=\"\"}[2m])))",
+              "legendFormat": "{{pod}}"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "type": "stat",
+          "title": "Firing alerts",
+          "gridPos": {
+            "x": 0,
+            "y": 16,
+            "w": 6,
+            "h": 4
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prom"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "count(ALERTS{alertstate=\"firing\"}) or vector(0)"
+            }
+          ]
+        }
+      ]
+    }
+  lakehouse.json: |
+    {
+      "uid": "lakehouse-serving", "title": "Lakehouse serving layer", "schemaVersion": 39,
+      "time": {"from": "now-6h", "to": "now"}, "refresh": "1m",
+      "panels": [
+        {"id": 1, "type": "table", "title": "Newest bar per symbol (Redis, FPT)",
+         "gridPos": {"x": 0, "y": 0, "w": 12, "h": 7},
+         "datasource": {"type": "redis-datasource", "uid": "redis"},
+         "targets": [{"refId": "A", "type": "command", "query": "", "command": "hgetall", "keyName": "quote:latest:FPT"}]},
+        {"id": 2, "type": "table", "title": "15-minute window (Redis, FPT)",
+         "gridPos": {"x": 12, "y": 0, "w": 12, "h": 7},
+         "datasource": {"type": "redis-datasource", "uid": "redis"},
+         "targets": [{"refId": "A", "type": "command", "query": "", "command": "hgetall", "keyName": "quote:win15:FPT"}]},
+        {"id": 3, "type": "table", "title": "Sector volume leaders, latest day (Trino)",
+         "gridPos": {"x": 0, "y": 7, "w": 12, "h": 9},
+         "datasource": {"type": "trino-datasource", "uid": "trino"},
+         "targets": [{"refId": "A", "format": 1, "rawSQL": "SELECT sector, symbol, volume, round(daily_return, 4) AS daily_return, volume_tier FROM iceberg.stock.spark_price_signals WHERE trade_date = (SELECT max(trade_date) FROM iceberg.stock.spark_price_signals) AND sector_volume_rank <= 3 ORDER BY sector, sector_volume_rank"}]},
+        {"id": 4, "type": "table", "title": "Monthly turnover by exchange (Trino)",
+         "gridPos": {"x": 12, "y": 7, "w": 12, "h": 9},
+         "datasource": {"type": "trino-datasource", "uid": "trino"},
+         "targets": [{"refId": "A", "format": 1, "rawSQL": "SELECT month, HOSE, HNX, UPCOM FROM iceberg.stock.spark_exchange_monthly ORDER BY month DESC LIMIT 24"}]}
+      ]
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  namespace: lakehouse
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: grafana
+  template:
+    metadata:
+      labels:
+        app: grafana
+    spec:
+      nodeSelector:
+        lakehouse-role: storage
+      containers:
+        - name: grafana
+          image: grafana/grafana-oss:11.2.0
+          envFrom:
+            - secretRef: {name: grafana-admin}
+          env:
+            # Plugins download on first start: the pod needs outbound internet once.
+            - {name: GF_INSTALL_PLUGINS, value: "redis-datasource,trino-datasource"}
+            - {name: GF_ANALYTICS_REPORTING_ENABLED, value: "false"}
+          ports:
+            - containerPort: 3000
+          readinessProbe:
+            httpGet: {path: /api/health, port: 3000}
+            initialDelaySeconds: 20
+          volumeMounts:
+            - {name: provisioning, mountPath: /etc/grafana/provisioning/datasources/datasources.yaml, subPath: datasources.yaml}
+            - {name: provisioning, mountPath: /etc/grafana/provisioning/dashboards/dashboards.yaml, subPath: dashboards.yaml}
+            - {name: provisioning, mountPath: /var/lib/grafana/dashboards/lakehouse.json, subPath: lakehouse.json}
+            - {name: provisioning, mountPath: /var/lib/grafana/dashboards/monitoring.json, subPath: monitoring.json}
+          resources:
+            requests: {cpu: 100m, memory: 192Mi}
+            limits: {cpu: "1", memory: 384Mi}
+      volumes:
+        - name: provisioning
+          configMap: {name: grafana-provisioning}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana-service
+  namespace: lakehouse
+spec:
+  selector:
+    app: grafana
+  ports:
+    - port: 3000
