@@ -13,25 +13,25 @@ Hệ thống **Data LakeHouse** phục vụ phân tích dữ liệu chứng kho�
 ## 1. Kiến trúc tổng thể
 
 ```
-BATCH:      file giá ngày (Parquet) ──▶ [ MinIO raw-zone ] ──▶ [ Spark batch ] ─┐
-            (không qua NiFi/Kafka)                                              │
-STREAMING:  API nến phút ──▶ [ Apache NiFi ] ──▶ [ Kafka ] ──▶ [ Spark Streaming ]
-                                                                                │
-                                          (Spark chạy trên K8s)                 │
-                              ┌─────────────────────────────────────────────────┘
-                              ▼
-              [ Apache Iceberg ]  ◀── metadata ── [ PostgreSQL ]
-                              │                        (JDBC catalog)
-                              ▼
-                     [ dbt ]  mô hình hóa dữ liệu
-                              │
-                              ▼
-                     [ Trino ]  truy vấn phân tán
-                              │
+BATCH:      file giá ngày (Parquet) ──▶ [ MinIO raw-zone ] ──▶ [ Spark batch ] ──────┐
+            (không qua NiFi/Kafka)                                                  │
+STREAMING:  API nến phút ──▶ [ NiFi ] ──▶ [ Kafka ] ──┬──▶ [ Spark Streaming ] ─────┤
+                                                      │                             │
+SERVING:                                              └──▶ [ Spark job ] ──▶ [ Redis ]──┐
+                                                                                │       │
+                                (Spark chạy trên K8s)                           ▼       │
+              [ Apache Iceberg ]  ◀── metadata ── [ PostgreSQL ]                        │
+                              │                        (JDBC catalog)                   │
+                              ▼                                                         │
+                     [ dbt ]  mô hình hóa dữ liệu                                       │
+                              │                                                         │
+                              ▼                                                         ▼
+                     [ Trino ]  truy vấn phân tán ───────────────────────────▶ [ Grafana ] ◀── [ Prometheus ]
+                              │                                                          (node-exporter)
                               ▼
               [ OpenMetadata ]  catalog & lineage
                               │
-                     điều phối: [ Apache Airflow ]
+                     điều phối batch: [ Apache Airflow ]
 ```
 
 **Lớp phục vụ và giám sát:** Spark Structured Streaming ghi cửa sổ 15 phút vào Redis (bộ đệm NoSQL, Iceberg vẫn là nguồn chính); Grafana đọc Redis, Trino và Prometheus; Prometheus cùng node-exporter giám sát CPU, RAM và đĩa của từng node.
