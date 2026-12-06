@@ -168,7 +168,19 @@ chỉ bật các dịch vụ cần cho đợt chạy hiện tại. OpenMetadata 
 - Version ghim cố định để kết quả tái lập được.
 - Dữ liệu PVC nằm ở `~/lakehouse-data`, không mất khi xoá cụm.
 
-## 10. Dữ liệu: cách tải và dùng
+## 10. Kết quả tóm tắt
+
+Chạy thật trên cụm K3s (ba VM trên hai Mac). Số liệu chi tiết, cách đo và hạn chế ở
+[`analytics/ACCEPTANCE.md`](analytics/ACCEPTANCE.md).
+
+- **Kiến trúc:** Lambda-style, đường batch (file giá ngày, Spark, Iceberg) và đường streaming (NiFi, Kafka, Spark Streaming); tầng phục vụ gồm dbt, Trino, Redis và Grafana.
+- **Giá ngày:** 4.048.907 dòng vào, 2.649.309 hợp lệ; 99,98% dòng bị loại là ngày không giao dịch (`volume = 0`). dbt: 9 model, 24 test đạt.
+- **Nến phút thật:** 3.394 nến, 5 mã, qua NiFi, Kafka, Spark vào Iceberg; chạy lại không tạo trùng.
+- **Spark nâng cao:** window, join, pivot và unpivot, UDF, hàm gộp tự viết, bucketing, MLlib, chuỗi thời gian, GraphFrames.
+- **Chịu lỗi:** Job tự thử lại, exactly-once vào Iceberg qua lần giết driver, lỗi giữa batch ở job Redis, sao lưu và kiểm tra khôi phục.
+- **Giám sát:** Prometheus, node-exporter, cảnh báo đĩa trên 80% và RAM trên 90%.
+
+## 11. Dữ liệu: cách tải và dùng
 
 Dữ liệu chứng khoán **không nằm trong repo** (quá lớn). Bản đầy đủ đính kèm ở GitHub Release
 [`data-v1`](https://github.com/ngocanhpham-hust/BigData_Project/releases/tag/data-v1).

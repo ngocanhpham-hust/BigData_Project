@@ -74,5 +74,10 @@ node-exporter 1.8.2, GraphFrames 0.10.1.
 - Luồng NiFi được dựng bằng script `ingestion/nifi_flow.py` qua REST API, chưa có tệp xuất luồng của NiFi.
 - Chỉ quan sát được NiFi lấy dữ liệu mới trong một chu kỳ ngắn sau 13:00 (20 nến). Chưa theo dõi liên tục cả phiên giao dịch.
 - Nguồn nến phút thật là endpoint công khai không chính thức, có thể bị đổi hoặc chặn.
+- Sức chứa chỉ được kiểm chứng ở 4,05 triệu dòng giá ngày và 5 mã nến phút, chưa có stress test vượt mức đó; topic nến phút chỉ có 1 partition.
+- Job `serve` (Redis) chạy liên tục chỉ trên topic tổng hợp tạm, vì sàn đóng cửa lúc thử; Grafana dùng mật khẩu demo và dashboard mới có ảnh chụp, chưa có giai đoạn theo dõi.
+- Sao lưu chạy tay, kho đối tượng không có bản sao; chưa diễn tập dựng lại cả cụm từ bản sao lưu. Retry của Airflow đã cấu hình nhưng chưa gây lỗi để thử.
+- Không có Alertmanager (cảnh báo chỉ hiện trên Prometheus và dashboard); chưa mã hóa đường truyền, audit log và phân quyền theo người dùng.
+- Mô hình dự đoán chiều giá không vượt dự đoán lớp đa số (chỉ minh họa MLlib); ngưỡng tương quan 0,5 của mạng đồ thị chọn một lần, chưa tinh chỉnh.
 
 Giữ địa chỉ riêng, token, kubeconfig và thông tin đăng nhập ở ngoài bộ bàn giao.
