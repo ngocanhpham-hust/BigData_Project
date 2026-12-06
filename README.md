@@ -5,7 +5,7 @@ Hệ thống **Data LakeHouse** phục vụ phân tích dữ liệu chứng kho�
 
 ## Triển khai và nghiệm thu
 
-1. [Hạ tầng K3s: ba VM trên hai Mac](deploy/k3s/README.md)
+1. [Hạ tầng K3s: ba VM](deploy/k3s/README.md)
 2. [Kafka và NiFi](ingestion/README.md)
 3. [Spark, Trino, dbt và Airflow](analytics/README.md)
 4. [OpenMetadata và lineage](analytics/METADATA.md)

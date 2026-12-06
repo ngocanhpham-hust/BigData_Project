@@ -1,15 +1,15 @@
-# K3s: ba VM trên hai Mac
+# K3s: ba VM
 
-Cụm gồm ba VM Ubuntu Server ARM64 chạy trên hai Mac Apple Silicon: MacBook Air chạy VM master,
-MacBook Pro chạy hai VM worker (storage và compute). Mỗi VM có hostname riêng.
+Cụm gồm ba VM Ubuntu Server ARM64: một VM master và hai VM worker (storage và compute).
+Mỗi VM có hostname riêng.
 Kết nối các VM bằng mạng bridged hoặc mạng riêng có định tuyến hai chiều.
 Kiểm tra cổng K3s theo <https://docs.k3s.io/installation/requirements#networking>.
 
-| VM (nhãn) | Máy chủ | vCPU | RAM | Chạy |
-|---|---|---:|---:|---|
-| `lakehouse-master` (control plane, có taint) | MacBook Air | 4 | 1,6 GB | K3s server, không chạy ứng dụng |
-| `lakehouse-storage` (`lakehouse-role=storage`) | MacBook Pro | 4 | 7 GB | MinIO, PostgreSQL, Kafka, NiFi, Trino coordinator, Spark driver, Redis, Grafana, Prometheus |
-| `lakehouse-compute` (`lakehouse-role=compute`) | MacBook Pro | 6 | 5 GB | K3s agent, Spark executor (2 GiB heap), Trino worker |
+| VM (nhãn) | vCPU | RAM | Chạy |
+|---|---:|---:|---|
+| `lakehouse-master` (control plane, có taint) | 4 | 1,6 GB | K3s server, không chạy ứng dụng |
+| `lakehouse-storage` (`lakehouse-role=storage`) | 4 | 7 GB | MinIO, PostgreSQL, Kafka, NiFi, Trino coordinator, Spark driver, Redis, Grafana, Prometheus |
+| `lakehouse-compute` (`lakehouse-role=compute`) | 6 | 5 GB | K3s agent, Spark executor (2 GiB heap), Trino worker |
 
 Số liệu trên là cấu hình VM đã dùng khi chạy thật;
 địa chỉ IP của VM có thể đổi khi router cấp lại. Dung lượng đĩa VM là điểm sát: kiểm tra
