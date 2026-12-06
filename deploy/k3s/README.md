@@ -11,7 +11,7 @@ Kiểm tra cổng K3s theo <https://docs.k3s.io/installation/requirements#networ
 | `lakehouse-storage` (`lakehouse-role=storage`) | MacBook Pro | 4 | 7 GB | MinIO, PostgreSQL, Kafka, NiFi, Trino coordinator, Spark driver, Redis, Grafana, Prometheus |
 | `lakehouse-compute` (`lakehouse-role=compute`) | MacBook Pro | 6 | 5 GB | K3s agent, Spark executor (2 GiB heap), Trino worker |
 
-Số liệu trên là cấu hình VM đã dùng khi nghiệm thu (xem `analytics/ACCEPTANCE.md`);
+Số liệu trên là cấu hình VM đã dùng khi chạy thật;
 địa chỉ IP của VM có thể đổi khi router cấp lại. Dung lượng đĩa VM là điểm sát: kiểm tra
 `df -h` trong từng VM sau khi cài và sau khi import image. Mức giới hạn 4 GiB của
 emptyDir giúp phát hiện tác vụ tràn đĩa, và cần theo dõi lượng sử dụng thực tế trong VM;
