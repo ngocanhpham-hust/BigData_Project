@@ -1,7 +1,7 @@
 # Data LakeHouse — Phân tích dữ liệu chứng khoán
 
 Hệ thống **Data LakeHouse** phục vụ phân tích dữ liệu chứng khoán, triển khai trên
-**Kubernetes**. Hai cách dựng: cụm k3d 3 node trên một máy 16GB RAM (thử nghiệm nhanh, mục 5–6) hoặc K3s với ba VM trên hai Mac (cụm chính để nghiệm thu và benchmark, xem `deploy/k3s`).
+**Kubernetes**.
 
 ## Triển khai và nghiệm thu
 
@@ -9,11 +9,6 @@ Hệ thống **Data LakeHouse** phục vụ phân tích dữ liệu chứng kho�
 2. [Kafka và NiFi](ingestion/README.md)
 3. [Spark, Trino, dbt và Airflow](analytics/README.md)
 4. [OpenMetadata và lineage](analytics/METADATA.md)
-
-Toàn bộ luồng (NiFi → Kafka → Spark → Iceberg → dbt/Trino, Airflow, OpenMetadata) đã chạy thật
-trên cụm K3s ba VM, gồm giá ngày đầy đủ và nến phút thật. Số liệu, đỉnh tài nguyên, sự cố và hạn chế
-ghi ở mục 10 bên dưới và trong báo cáo.
-Các hướng dẫn k3d bên dưới vẫn phục vụ thử nghiệm một máy.
 
 ## 1. Kiến trúc tổng thể
 
@@ -64,8 +59,6 @@ STREAMING:  API nến phút ──▶ [ Apache NiFi ] ──▶ [ Kafka ] ──
 | Prometheus, node-exporter | Giám sát CPU, RAM, đĩa; cảnh báo | 2.53.2, 1.8.2 |
 | GraphFrames | Xử lý đồ thị trên Spark | 0.10.1 |
 
-**Đã cắt để vừa RAM:** Superset, CKAN. OpenMetadata (kèm OpenSearch) chạy bằng Docker trên máy riêng, theo đợt.
-
 ## 3. Topology cụm k3d
 
 | Node | Vai trò | Ghi chú |
@@ -112,7 +105,7 @@ brew install k3d kubectl
 
 ## 6. Bắt đầu
 
-**Cụm K3s (ba VM trên hai Mac):** dùng [quy trình K3s](deploy/k3s/README.md), rồi chạy
+**Cụm K3s:** dùng [quy trình K3s](deploy/k3s/README.md), rồi chạy
 [chạy toàn bộ dữ liệu và kiểm thử](analytics/README.md). Quy trình này có ConfigMap Spark
 riêng, phân vai hai worker và lịch bật dịch vụ phù hợp với dung lượng từng máy.
 
@@ -158,15 +151,13 @@ chỉ bật các dịch vụ cần cho đợt chạy hiện tại. OpenMetadata 
 - [ ] **GĐ 7** — Viết báo cáo + đóng gói (bàn giao đang hoàn thiện)
 
 ## 9. Ghi chú
-
-- Mật khẩu trong `k8s/02-secrets.yaml` là **demo**, khớp báo cáo gốc. Không dùng cho môi trường thật.
 - Không commit mật khẩu thật, dữ liệu thô, key. Xem `.gitignore`.
 - Version ghim cố định để kết quả tái lập được.
 - Dữ liệu PVC nằm ở `~/lakehouse-data`, không mất khi xoá cụm.
 
 ## 10. Kết quả tóm tắt
 
-Chạy thật trên cụm K3s (ba VM trên hai Mac). Số liệu chi tiết, cách đo và hạn chế nằm trong báo cáo.
+Chạy thật trên cụm K3s (ba VM).
 
 - **Kiến trúc:** Lambda-style, đường batch (file giá ngày, Spark, Iceberg) và đường streaming (NiFi, Kafka, Spark Streaming); tầng phục vụ gồm dbt, Trino, Redis và Grafana.
 - **Giá ngày:** 4.048.907 dòng vào, 2.649.309 hợp lệ; 99,98% dòng bị loại là ngày không giao dịch (`volume = 0`). dbt: 9 model, 24 test đạt.
