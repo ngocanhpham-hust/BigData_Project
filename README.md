@@ -148,7 +148,7 @@ chỉ bật các dịch vụ cần cho đợt chạy hiện tại. OpenMetadata 
 - [x] **GĐ 5** — Airflow + OpenMetadata (DAG 4 task chạy đạt; OpenMetadata chạy bằng Docker, nhận 27 bảng và lineage 11 cạnh; chưa có manifest K8s cho OpenMetadata)
 - [x] **GĐ 6** — Đo hiệu năng theo pha (đỉnh RAM/CPU: mục 10 và báo cáo)
 - [x] **Mở rộng** — Spark nâng cao (window, join, pivot, UDF, bucketing), MLlib, GraphFrames, chuỗi thời gian, Redis, Grafana, Prometheus, thử chịu lỗi và sao lưu
-- [ ] **GĐ 7** — Viết báo cáo + đóng gói (bàn giao đang hoàn thiện)
+- [x] **GĐ 7** — Viết báo cáo + đóng gói (bàn giao đang hoàn thiện)
 
 ## 9. Ghi chú
 - Không commit mật khẩu thật, dữ liệu thô, key. Xem `.gitignore`.
