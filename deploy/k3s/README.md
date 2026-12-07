@@ -1,7 +1,6 @@
 # K3s: ba VM
 
 Cụm gồm ba VM Ubuntu Server ARM64: một VM master và hai VM worker (storage và compute).
-Mỗi VM có hostname riêng.
 Kết nối các VM bằng mạng bridged hoặc mạng riêng có định tuyến hai chiều.
 Kiểm tra cổng K3s theo <https://docs.k3s.io/installation/requirements#networking>.
 
